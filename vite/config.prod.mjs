@@ -11,7 +11,7 @@ export default defineConfig({
         rollupOptions: {
             output: {
                 manualChunks: {
-                    phaser: ['phaser'],
+                    three: ['three'],
                     editor: ['@tiptap/react', '@tiptap/starter-kit', '@tiptap/extensions', '@tiptap/core', '@tiptap/pm/state', '@tiptap/pm/view', '@tiptap/pm/model'],
                     graph: ['@xyflow/react']
                 }

@@ -73,7 +73,8 @@ export function useLabKeys (): void
             window.removeEventListener('keyup', up);
             window.removeEventListener('blur', blur);
             document.removeEventListener('visibilitychange', vis);
-            lab.clearInput();
+            // Уход с экрана лаборатории (в том числе кнопкой «Назад»): пауза и запись.
+            lab.suspend('mode');
         };
     }, []);
 }

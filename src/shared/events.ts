@@ -22,6 +22,8 @@ export interface AppEvents
     'map:walk-to': { taskId: TaskId };
     'map:arrived': { taskId: TaskId };
     'map:progress': { delivered: TaskId[]; lighthouseLit: boolean; rescueDocked: boolean };
+    /** Открыт или закрыт диалог станции: камера берёт крупный план. */
+    'map:dialog': { taskId: TaskId | null };
     'lab:layout': { taskId: TaskId };
 }
 

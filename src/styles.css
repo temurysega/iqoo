@@ -218,29 +218,72 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 .adventure.hidden { display: none; }
 .adventure.lab { grid-template-rows: 1fr auto; }
 
-.stage-wrap { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
-.game-container { position: absolute; inset: 0; }
-.game-container canvas { display: block; touch-action: none; }
+.stage-wrap { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #0D1520; }
+.stage3d { position: absolute; inset: 0; }
+.stage3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.stage3d.no-webgl { display: grid; place-items: center; padding: 24px; color: #F4F2EA; text-align: center; }
 
-.overlay { position: absolute; inset: 0; pointer-events: none; }
+/* Подписи 3D-сцены: HTML поверх холста */
+.labels3d { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.label3d {
+    position: absolute; left: 0; top: 0;
+    white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.25;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, .9); color: var(--ink);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+    will-change: transform;
+}
+.label3d.station { font-size: 13px; padding: 4px 11px; }
+.label3d.station.done::before { content: "✓ "; color: var(--gold-ink); }
+.label3d.edge-left::before { content: "← "; }
+.label3d.edge-right::after { content: " →"; }
+.label3d.edge-left, .label3d.edge-right { opacity: .85; }
+.label3d.tick { background: transparent; box-shadow: none; color: rgba(36, 52, 67, .9); font-weight: 650; font-size: 11px; padding: 0 2px; }
+.label3d.tick.night { color: rgba(214, 228, 234, .92); }
+.label3d.zone { background: rgba(36, 52, 67, .85); color: #F4F2EA; }
+.label3d.gold { background: var(--gold-soft); color: var(--gold-ink); }
+.label3d.env { background: var(--env-soft); color: var(--env-ink); }
+.label3d.v { background: rgba(227, 236, 231, .96); color: var(--env-ink); }
+.label3d.f { background: rgba(246, 228, 219, .96); color: var(--terra-ink); }
+.label3d.warn { background: var(--terra-soft); color: var(--terra-ink); border: 1px dashed var(--terra); }
+.label3d.muted { background: rgba(255, 255, 255, .72); color: var(--ink-2); font-weight: 600; }
+
+/* Сюжетная заставка при первом входе в мир */
+.story-intro {
+    position: absolute; inset: 0; z-index: 3;
+    display: grid; place-items: center; padding: 24px;
+    background: radial-gradient(ellipse at center, rgba(13, 21, 32, .15), rgba(13, 21, 32, .65));
+    cursor: pointer; animation: fade 600ms ease-out;
+}
+.story-intro p {
+    max-width: 30em; margin: 0; text-align: center;
+    font-family: Georgia, "Times New Roman", serif; font-size: 1.35rem; line-height: 1.5;
+    color: #F4F2EA; text-shadow: 0 2px 18px rgba(0, 0, 0, .6);
+    animation: rise 900ms ease-out;
+}
+.story-intro small { display: block; margin-top: 14px; font-family: system-ui, sans-serif; font-size: .8rem; color: rgba(244, 242, 234, .7); }
+
+.overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .overlay > * { pointer-events: auto; }
 
 .map-title {
     position: absolute; left: 14px; top: 12px; right: 14px;
     pointer-events: none;
 }
-.map-title h1 { font-size: 1.35rem; }
-.map-title p { color: var(--ink-2); font-size: .95rem; max-width: 34em; }
+.map-title h1 { font-size: 1.35rem; color: #F4F2EA; text-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
+.map-title p { color: rgba(244, 242, 234, .82); font-size: .95rem; max-width: 34em; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
 
 .stations {
     position: absolute; left: 0; right: 0; bottom: 0;
-    display: flex; gap: 8px; flex-wrap: wrap;
+    display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto;
     padding: 10px 12px calc(10px + var(--safe-bottom));
+    scrollbar-width: none;
 }
+.stations::-webkit-scrollbar { display: none; }
 .station-btn {
-    flex: 1 1 calc(50% - 8px);
-    min-width: 0;
+    flex: none;
     text-align: left;
+    background: rgba(255, 255, 255, .92);
     display: flex; align-items: center; gap: 10px;
     min-height: 52px; padding: 8px 14px;
     border-radius: 14px; border: 1.5px solid var(--line);
@@ -347,9 +390,9 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 
 .status-line {
     position: absolute; left: 50%; transform: translateX(-50%);
-    bottom: 12px; max-width: calc(100% - 24px);
+    bottom: 12px; max-width: calc(100% - 24px); z-index: 2;
     padding: 8px 14px; border-radius: 999px;
-    background: var(--ink); color: var(--bg);
+    background: var(--ink); color: var(--bg); border: 1px solid rgba(244, 242, 234, .35);
     font-weight: 700; font-size: .92rem; text-align: center;
 }
 .status-line.warn { background: var(--terra-soft); color: var(--terra-ink); border: 1px solid #E9C3B2; }
@@ -540,13 +583,8 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 /* ---------- раскладки ---------- */
 
 /* Телефон в альбомной ориентации: панель управления справа. */
-@media (min-width: 760px) {
-    .station-btn { flex: 0 1 auto; }
-}
 
 @media (orientation: landscape) and (max-height: 560px) {
-    .stations { flex-wrap: nowrap; overflow-x: auto; }
-    .station-btn { flex: none; }
     .adventure.lab { grid-template-rows: 1fr; grid-template-columns: 1fr minmax(250px, 32%); }
     .lab-panel { border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; align-content: start; padding-right: calc(12px + var(--safe-right)); }
     .thrust button { min-height: 76px; }

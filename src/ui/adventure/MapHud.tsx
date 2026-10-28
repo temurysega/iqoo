@@ -4,6 +4,32 @@ import { lab } from '../../lab/controller';
 import { STORY_TASKS, TASKS, TaskId } from '../../learning/tasks';
 import { emit, on } from '../../shared/events';
 
+// Короткая сюжетная заставка показывается один раз за сессию.
+let introShown = false;
+
+function StoryIntro ()
+{
+    const [step, setStep] = useState(introShown ? -1 : 0);
+    const lines = [
+        'На маленькой ледяной планете погас маяк.',
+        'Без его света путники теряют дорогу. Фонарщик ждёт помощи — и трёх кристаллов.'
+    ];
+    useEffect(() =>
+    {
+        if (step < 0) return;
+        introShown = true;
+        if (document.documentElement.classList.contains('reduced-motion')) { setStep(-1); return; }
+        const t = setTimeout(() => setStep(s => (s >= lines.length - 1 ? -1 : s + 1)), 2600);
+        return () => clearTimeout(t);
+    }, [step, lines.length]);
+    if (step < 0) return null;
+    return (
+        <div className="story-intro" role="dialog" aria-label="Начало истории" onClick={() => setStep(s => (s >= lines.length - 1 ? -1 : s + 1))}>
+            <p key={step}>{lines[step]}<small>Нажми, чтобы продолжить</small></p>
+        </div>
+    );
+}
+
 export function MapHud ()
 {
     const flags = useApp(s => s.progress.storyFlags);
@@ -11,6 +37,7 @@ export function MapHud ()
 
     useEffect(() => on('map:arrived', ({ taskId }) => setState({ station: taskId })), []);
     useEffect(() => { emit('map:progress', { ...flags }); }, [flags]);
+    useEffect(() => { emit('map:dialog', { taskId: station }); }, [station]);
 
     const next = STORY_TASKS.find(t => !flags.delivered.includes(t));
     const list: TaskId[] = flags.lighthouseLit ? [...STORY_TASKS, 'rescue'] : STORY_TASKS;
@@ -42,6 +69,7 @@ export function MapHud ()
                 </nav>
             )}
             {station && <StationDialog taskId={station} />}
+            <StoryIntro />
         </div>
     );
 }

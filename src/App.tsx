@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { goBack, onBeforeModeChange, setState, useApp } from './app/store';
 import { lab } from './lab/controller';
 import { emit, on } from './shared/events';
-import { PhaserGame } from './PhaserGame';
 import { initNative } from './platform/native';
+import { Stage3D } from './Stage3D';
 import { LabOverlay, LabPanel } from './ui/adventure/LabView';
 import { MapHud } from './ui/adventure/MapHud';
 import { DiaryDrawer } from './ui/DiaryDrawer';
@@ -75,7 +75,7 @@ function App ()
                 {mode !== null && (
                     <div className={`adventure ${mode !== 'adventure' ? 'hidden' : ''} ${inLab ? 'lab' : ''}`}>
                         <div className="stage-wrap">
-                            <PhaserGame scene={inLab ? 'Lab' : 'Map'} active={mode === 'adventure'} />
+                            <Stage3D scene={inLab ? 'Lab' : 'Map'} active={mode === 'adventure'} />
                             {mode === 'adventure' && !inLab && <MapHud />}
                             {inLab && <LabOverlay />}
                         </div>
