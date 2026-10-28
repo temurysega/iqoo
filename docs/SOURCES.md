@@ -1,0 +1,43 @@
+# Источники кода, библиотек и ресурсов
+
+Дата фиксации: 28 октября 2026. Окружение сборки: Node 24.19.0, npm 11.17.0, JDK Temurin 21.0.12, Android SDK platform 36, build-tools 36.0.0, Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.0.
+
+## Основа проекта
+
+| Репозиторий | Ревизия | Назначение | Лицензия |
+|---|---|---|---|
+| https://github.com/phaserjs/template-react-ts | `c7265972c856906cacf1f2892d8565d64a358d34` (21.04.2026, «Update README.md») | Мост React ↔ Phaser (`src/PhaserGame.tsx`), `EventBus`, конфигурация Vite | MIT, `LICENSE` в корне сохранён |
+
+Что сделано с шаблоном:
+- `src/PhaserGame.tsx`, `src/game/EventBus.ts`, `src/game/main.ts` — роль моста сохранена, добавлены масштабирование под плотность пикселей, сон игрового цикла в режиме конспекта, типизированные события с отпиской.
+- Демонстрационные сцены (`Boot/Preloader/MainMenu/Game/GameOver`) и ресурсы (`bg.png`, `logo.png`, `star.png`) заменены собственными `Boot`, `MapScene`, `LabScene`.
+- Скрипт `log.js` (отправлял событие сборки на внешний сервер) удалён; команды `dev`/`build` его не вызывают.
+- **Lockfile шаблона не совпадал с package.json** (в lock — `phaser@3.88.2`, в package.json — `4.0.0`; также `eventemitter3`). `npm ci` отказался ставить зависимости. Причина: в шаблоне обновили версию Phaser без обновления lockfile. Осознанное решение: `npm install` по зафиксированному `package.json` (Phaser 4.0.0), новый `package-lock.json` закоммичен. Остальные версии шаблона не повышались.
+
+## Библиотеки (точные версии в package.json)
+
+| Пакет | Версия | Лицензия | Для чего |
+|---|---|---|---|
+| phaser | 4.0.0 | MIT | Сцены карты и лаборатории |
+| react, react-dom | 19.1 | MIT | Оболочка, конспект, HUD |
+| @tiptap/react, @tiptap/starter-kit, @tiptap/pm, @tiptap/core, @tiptap/extensions | 3.32.1 | MIT | Редактор заметок (только открытые пакеты) |
+| @xyflow/react | 12.12.0 | MIT | Карта понятий |
+| idb | 8.0.4 | ISC | Обёртка IndexedDB |
+| @capacitor/core, @capacitor/android, @capacitor/cli | 8.6.0 | MIT | Android-оболочка |
+| @capacitor/app 8.1.2, @capacitor/filesystem 8.1.5, @capacitor/share 8.0.3 | — | MIT | Кнопка «Назад», пауза в фоне, экспорт файлом |
+| vitest | 4.1.12 | MIT | Тесты (совместим с Vite 6 из шаблона) |
+
+Платные расширения Tiptap, облачные сервисы и Pro-шаблоны не используются.
+
+## Тематические репозитории — только ориентир
+
+| Источник | Как использован |
+|---|---|
+| https://github.com/KevinLEEEEEEE/theLittlePrince | Визуальный референс «маленькой планеты». Код и картинки не переносились. |
+| https://github.com/elenaisnanocat/TheLittleTraveler | Референс структуры мира (карта, диалоги). Код и медиа не переносились: лицензия не подтверждена. |
+| https://github.com/Jeevan2410/Tiny-Planet-Action-RPG | Альтернатива для 3D-ветки. Не использован: выбран 2D-путь. |
+| https://littleprince.dev/ | Готовый продукт команды (Unity WebGL, только ПК, без исходников). Референс настроения. Название и изображения «Маленького принца» по спецификации не используются. |
+
+## Медиа
+
+Все изображения и звуки — собственные и **создаются кодом**: персонажи, маяк, кристалл и планета — `src/game/art.ts`; звуки — синтез WebAudio в `src/game/sound.ts`; иконка и заставка Android — `tools/make_icons.py`. Сторонних архивов (Kenney и др.) в сборке нет. Реестр — `ASSET_SOURCES.csv`.

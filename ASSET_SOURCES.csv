@@ -1,0 +1,13 @@
+assetId,sourceUrl,author,license,downloadedAt,originalFilename,localPath,modifications,checksum
+hero-idle-0..3,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawHero,процедурная генерация кадров 128×128,—
+hero-walk-0..5,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawHero,процедурная генерация кадров 128×128,—
+hero-interact-0..3,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawHero,процедурная генерация кадров 128×128,—
+lamp-idle-0..3,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawLamplighter,процедурный фонарщик,—
+lighthouse-dark/lit,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawLighthouse,два состояния,—
+crystal,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawCrystal,—,—
+capsule,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/art.ts#drawCapsule,—,—
+planet-map,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/scenes/MapScene.ts,рисуется при каждой раскладке,—
+lab-scene,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/scenes/LabScene.ts,платформа/стрелки/зоны рисуются программно,—
+sfx-tap/success/soft/light,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/sound.ts,синтез WebAudio,—
+android-icon,own,Команда «Живой конспект»,own,2026-10-28,—,tools/make_icons.py → android/app/src/main/res/mipmap-*,генерация PIL,—
+android-splash,own,Команда «Живой конспект»,own,2026-10-28,—,tools/make_icons.py → android/app/src/main/res/drawable*/splash.png,генерация PIL,—
