@@ -107,7 +107,6 @@ function TakeKonspekt ({ subject, topicId, label, copy: withCopy = true }: { sub
 
 function Home ()
 {
-    const { statuses } = useStatuses();
     const subject = useApp(s => s.subject);
     const audience = useApp(s => s.settings.audience);
     const student = audience === 'student';
@@ -121,46 +120,27 @@ function Home ()
 
             <SubjectTabs />
 
-            {student && (
-                <section className={`card quick stack ${subject}`}>
-                    <h2>{SUBJECTS[subject].title}: главное</h2>
-                    <ul className="quick-list">
-                        {ids.map(id =>
-                        {
-                            const t = TOPICS[id];
-                            return (
-                                <li key={id}>
-                                    <button className="quick-item" onClick={() => notesPush({ name: 'topic', topicId: id })}>
-                                        <span className="qi-main"><b>{t.title}</b>{t.formula && <span className="formula">{t.formula}</span>}</span>
-                                        <span className="small muted">{firstSentence(t.theory[0])}</span>
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                    <TakeKonspekt subject={subject} label={`Забрать конспект: ${SUBJECTS[subject].title} (.md)`} />
-                </section>
-            )}
-
-            <MyNotes />
-
-            <section className="stack">
-                <h2>Темы: {SUBJECTS[subject].title.toLowerCase()}</h2>
-                <div className="topic-grid">
+            {/* Темы предмета — одним списком; статусы каждой темы видны на её странице. */}
+            <section className={`card quick stack ${subject}`}>
+                <h2>{SUBJECTS[subject].title}: главное</h2>
+                <ul className="quick-list">
                     {ids.map(id =>
                     {
                         const t = TOPICS[id];
                         return (
-                            <button key={id} className={`topic-tile ${t.subject}`} onClick={() => notesPush({ name: 'topic', topicId: id })}>
-                                <h3>{t.title} {t.formula && <span className="formula">{t.formula}</span>}</h3>
-                                <span className="small muted">{t.opens}</span>
-                                <span className="chips">{statusChips(statuses[id]).map(c => <span key={c.key} className={`chip ${c.tone}`}>{c.label}</span>)}</span>
-                            </button>
+                            <li key={id}>
+                                <button className="quick-item" onClick={() => notesPush({ name: 'topic', topicId: id })}>
+                                    <span className="qi-main"><b>{t.title}</b>{t.formula && <span className="formula">{t.formula}</span>}</span>
+                                    <span className="small muted">{firstSentence(t.theory[0])}</span>
+                                </button>
+                            </li>
                         );
                     })}
-                </div>
-                {!student && <TakeKonspekt subject={subject} label="Забрать конспект (.md)" />}
+                </ul>
+                <TakeKonspekt subject={subject} label={`Забрать конспект: ${SUBJECTS[subject].title} (.md)`} />
             </section>
+
+            <MyNotes />
 
             <InstallCard compact />
 
