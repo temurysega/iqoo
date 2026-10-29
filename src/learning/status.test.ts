@@ -100,6 +100,13 @@ describe('импорт проверяет файл до изменения ба�
         }
     });
 
+    it('файл старой схемы 1 (без попыток обсерватории) принимается после обновления', () =>
+    {
+        const r = checkImport(JSON.stringify({ ...valid, schemaVersion: 1 }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.data.mathAttempts).toBeUndefined();
+    });
+
     it('слишком большой файл отклоняется по размеру', () =>
     {
         const r = checkImport('x'.repeat(10 * 1024 * 1024 + 1));

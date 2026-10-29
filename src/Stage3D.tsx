@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Engine, webglAvailable, WorldKey } from './three/engine';
 import { LabWorld } from './three/LabWorld';
-import { MapWorld } from './three/MapWorld';
+import { MapWorld, ICE_PLANET, LIGHT_PLANET } from './three/MapWorld';
+import { MathLabWorld } from './three/MathLabWorld';
 
 interface Props
 {
@@ -23,8 +24,10 @@ export function Stage3D ({ scene, active }: Props)
         const el = host.current;
         if (!el || !supported) return;
         const e = new Engine(el, {
-            Map: (labels, renderer) => new MapWorld(labels, renderer),
-            Lab: (labels, renderer) => new LabWorld(labels, renderer)
+            Map: (labels, renderer) => new MapWorld(labels, renderer, ICE_PLANET),
+            MapLight: (labels, renderer) => new MapWorld(labels, renderer, LIGHT_PLANET),
+            Lab: (labels, renderer) => new LabWorld(labels, renderer),
+            MathLab: (labels, renderer) => new MathLabWorld(labels, renderer)
         });
         engine.current = e;
         if (import.meta.env.DEV) Object.assign(window, { __engine: e });

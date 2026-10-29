@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { setSoundEnabled } from '../game/sound';
-import type { TaskId } from '../learning/tasks';
+import type { AnyTaskId } from '../learning/catalog';
+import type { PlanetId, SubjectId } from '../learning/subjects';
 import type { TopicId } from '../learning/topics';
 import type { Mode, Progress, Settings } from '../shared/model';
 import { emit } from '../shared/events';
@@ -22,18 +23,22 @@ export interface AppState
     ready: boolean;
     mode: Mode | null;
     adventure: 'map' | 'lab';
-    labTaskId: TaskId | null;
+    /** Планета в приключении: у каждого предмета своя. */
+    planet: PlanetId;
+    /** Предмет, открытый в конспекте. */
+    subject: SubjectId;
+    labTaskId: AnyTaskId | null;
     /** Открытый диалог станции на карте. */
-    station: TaskId | null;
+    station: AnyTaskId | null;
     /** Куда персонаж пойдёт, когда карта снова откроется. */
-    pendingWalk: TaskId | null;
+    pendingWalk: AnyTaskId | null;
     notesStack: NotesRoute[];
     topicId: TopicId | null;
     experimentId: string | null;
     diaryOpen: boolean;
     settingsOpen: boolean;
     toast: string | null;
-    celebrate: 'lighthouse' | null;
+    celebrate: 'lighthouse' | 'observatory' | null;
     settings: Settings;
     progress: Progress;
 }
@@ -42,6 +47,8 @@ let state: AppState = {
     ready: false,
     mode: null,
     adventure: 'map',
+    planet: 'ice',
+    subject: 'physics',
     labTaskId: null,
     station: null,
     pendingWalk: null,
@@ -147,7 +154,7 @@ export function switchMode (mode: Mode, ctx: ModeContext = {}): void
     emit('mode:change', { mode, topicId: topicId ?? null, experimentId: experimentId ?? null });
 }
 
-export function openLab (taskId: TaskId): void
+export function openLab (taskId: AnyTaskId): void
 {
     setState({ mode: 'adventure', adventure: 'lab', labTaskId: taskId, station: null, diaryOpen: false });
 }

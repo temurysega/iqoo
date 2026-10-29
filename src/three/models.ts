@@ -149,33 +149,36 @@ export interface Lamplighter
 export function createLamplighter (): Lamplighter
 {
     const root = new Group();
+    // Покачивание — у внутренней группы: поворот на поверхности планеты задаёт root.
+    const body = new Group();
+    root.add(body);
     const coat = mat('#2E4153');
     const skin = mat(P.skin, { flatShading: false, roughness: 0.65 });
-    for (const x of [-0.08, 0.08]) root.add(place(mesh(new CapsuleGeometry(0.06, 0.12, 4, 8), mat(P.ink)), x, 0.12, 0));
-    root.add(place(mesh(new CylinderGeometry(0.14, 0.34, 1.05, 10), coat), 0, 0.68, 0));
+    for (const x of [-0.08, 0.08]) body.add(place(mesh(new CapsuleGeometry(0.06, 0.12, 4, 8), mat(P.ink)), x, 0.12, 0));
+    body.add(place(mesh(new CylinderGeometry(0.14, 0.34, 1.05, 10), coat), 0, 0.68, 0));
     const collar = place(mesh(new TorusGeometry(0.15, 0.04, 6, 16), mat(P.envDark)), 0, 1.2, 0);
     collar.rotation.x = Math.PI / 2;
-    root.add(collar);
-    root.add(place(mesh(new SphereGeometry(0.17, 18, 14), skin), 0, 1.36, 0));
-    root.add(place(mesh(new SphereGeometry(0.035, 8, 6), skin), 0, 1.34, 0.17));
+    body.add(collar);
+    body.add(place(mesh(new SphereGeometry(0.17, 18, 14), skin), 0, 1.36, 0));
+    body.add(place(mesh(new SphereGeometry(0.035, 8, 6), skin), 0, 1.34, 0.17));
     const moustache = place(mesh(new SphereGeometry(0.06, 10, 6), mat('#B9C2C9')), 0, 1.29, 0.15);
     moustache.scale.set(1.6, 0.45, 0.6);
-    root.add(moustache);
-    for (const x of [-0.06, 0.06]) root.add(place(mesh(new SphereGeometry(0.02, 6, 6), mat(P.ink), false), x, 1.39, 0.155));
-    root.add(place(mesh(new CylinderGeometry(0.26, 0.26, 0.025, 18), mat(P.envDark)), 0, 1.47, 0));
-    root.add(place(mesh(new CylinderGeometry(0.15, 0.16, 0.14, 14), mat(P.env)), 0, 1.55, 0));
+    body.add(moustache);
+    for (const x of [-0.06, 0.06]) body.add(place(mesh(new SphereGeometry(0.02, 6, 6), mat(P.ink), false), x, 1.39, 0.155));
+    body.add(place(mesh(new CylinderGeometry(0.26, 0.26, 0.025, 18), mat(P.envDark)), 0, 1.47, 0));
+    body.add(place(mesh(new CylinderGeometry(0.15, 0.16, 0.14, 14), mat(P.env)), 0, 1.55, 0));
     // рука и шест с огоньком
     const arm = place(mesh(new CapsuleGeometry(0.05, 0.3, 4, 8), coat), 0.22, 1.02, 0.05);
     arm.rotation.z = -0.9;
-    root.add(arm);
-    root.add(place(mesh(new CylinderGeometry(0.022, 0.026, 2.2, 8), mat(P.wood)), 0.36, 1.1, 0.06));
-    root.add(place(mesh(new CylinderGeometry(0.06, 0.08, 0.12, 8), mat(P.ink)), 0.36, 2.24, 0.06));
+    body.add(arm);
+    body.add(place(mesh(new CylinderGeometry(0.022, 0.026, 2.2, 8), mat(P.wood)), 0.36, 1.1, 0.06));
+    body.add(place(mesh(new CylinderGeometry(0.06, 0.08, 0.12, 8), mat(P.ink)), 0.36, 2.24, 0.06));
     const flame = place(mesh(new SphereGeometry(0.055, 10, 8), glowMat(P.gold, 2.4), false), 0.36, 2.34, 0.06);
-    root.add(flame);
+    body.add(flame);
     const glow = place(glowSprite(P.gold, 0.9, 0.85), 0.36, 2.34, 0.06);
-    root.add(glow);
+    body.add(glow);
     const light = place(new PointLight(P.gold, 2.2, 5, 1.6), 0.36, 2.36, 0.06);
-    root.add(light);
+    body.add(light);
     return {
         root,
         update (t: number)
@@ -184,7 +187,7 @@ export function createLamplighter (): Lamplighter
             flame.scale.setScalar(f);
             glow.scale.setScalar(0.9 * f);
             light.intensity = 2.2 * f;
-            root.rotation.z = Math.sin(t * 0.9) * 0.015;
+            body.rotation.z = Math.sin(t * 0.9) * 0.015;
         }
     };
 }
@@ -515,8 +518,10 @@ export function createCapsuleBeacon (): { root: Group; update (t: number): void;
 {
     const sled = createSled('capsule');
     const root = new Group();
+    const body = new Group();
+    root.add(body);
     sled.root.position.y = -0.42;
-    root.add(sled.root);
+    body.add(sled.root);
     const ring = new Mesh(new TorusGeometry(0.9, 0.025, 8, 48), new MeshBasicMaterial({ color: P.terra, transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false }));
     root.add(ring);
     const beacon = place(glowSprite(P.terra, 0.8, 0.9), 0, 0.42, 0);
@@ -532,7 +537,175 @@ export function createCapsuleBeacon (): { root: Group; update (t: number): void;
             ring.scale.setScalar(1 + p * 0.35);
             (ring.material as MeshBasicMaterial).opacity = 0.75 - p * 0.5;
             (beacon as Sprite).material.opacity = 0.5 + p * 0.5;
-            root.rotation.z = Math.sin(t * 0.8) * 0.15;
+            body.rotation.z = Math.sin(t * 0.8) * 0.15;
         }
     };
+}
+
+// ---------- Планета Света ----------
+
+/** Звездочёт: длинная мантия, остроконечная шляпа со звёздами, подзорная труба. */
+export function createStargazer (): Lamplighter
+{
+    const root = new Group();
+    const body = new Group();
+    root.add(body);
+    const robe = mat('#3B3478');
+    const skin = mat(P.skin, { flatShading: false, roughness: 0.65 });
+    body.add(place(mesh(new CylinderGeometry(0.16, 0.38, 1.1, 10), robe), 0, 0.6, 0));
+    body.add(place(mesh(new CylinderGeometry(0.385, 0.39, 0.06, 10), mat(P.gold)), 0, 0.08, 0));
+    body.add(place(mesh(new SphereGeometry(0.17, 18, 14), skin), 0, 1.3, 0));
+    const beard = place(mesh(new ConeGeometry(0.13, 0.32, 10), mat('#E9E6F2')), 0, 1.12, 0.1);
+    beard.rotation.x = Math.PI;
+    body.add(beard);
+    for (const x of [-0.06, 0.06]) body.add(place(mesh(new SphereGeometry(0.02, 6, 6), mat(P.ink), false), x, 1.34, 0.155));
+    body.add(place(mesh(new CylinderGeometry(0.3, 0.3, 0.03, 20), robe), 0, 1.43, 0));
+    const hat = place(mesh(new ConeGeometry(0.2, 0.6, 14), robe), 0, 1.74, -0.02);
+    hat.rotation.x = -0.12;
+    body.add(hat);
+    for (const [y, a] of [[1.6, 0.4], [1.78, 2.4], [1.92, 4.3]] as const)
+    {
+        const r = 0.2 - (y - 1.44) * 0.32;
+        body.add(place(mesh(new OctahedronGeometry(0.035, 0), glowMat(P.gold, 1.2), false), Math.sin(a) * r, y, Math.cos(a) * r - 0.02));
+    }
+    // подзорная труба в руке
+    const arm = place(mesh(new CapsuleGeometry(0.05, 0.28, 4, 8), robe), 0.2, 1.0, 0.08);
+    arm.rotation.z = -0.8;
+    body.add(arm);
+    const scope = place(mesh(new CylinderGeometry(0.035, 0.05, 0.5, 10), mat(P.gold, { metalness: 0.5, roughness: 0.35 })), 0.34, 1.24, 0.12);
+    scope.rotation.z = -0.9;
+    scope.rotation.x = 0.3;
+    body.add(scope);
+    const glow = place(glowSprite(P.goldLight, 0.5, 0.7), 0.55, 1.42, 0.16);
+    body.add(glow);
+    return {
+        root,
+        update (t: number)
+        {
+            body.rotation.z = Math.sin(t * 0.8) * 0.02;
+            glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.2;
+        }
+    };
+}
+
+export interface Observatory
+{
+    root: Group;
+    lamp: Vector3;
+    setLit (lit: boolean): void;
+    update (t: number, dt: number): void;
+}
+
+/** Обсерватория: башня, купол со щелью и телескоп. Когда звёзды зажжены — луч в небо. */
+export function createObservatory (): Observatory
+{
+    const root = new Group();
+    root.add(place(mesh(new CylinderGeometry(1.05, 1.15, 0.3, 18), mat('#8C86B5'), true, true), 0, 0.15, 0));
+    root.add(place(mesh(new CylinderGeometry(0.9, 0.95, 1.7, 18), mat('#EDEAF7'), true, true), 0, 1.15, 0));
+    root.add(place(mesh(new CylinderGeometry(0.97, 0.97, 0.12, 22), mat('#3B3478')), 0, 2.04, 0));
+    for (const a of [0.5, 2.6, 4.4])
+    {
+        const w = place(mesh(new BoxGeometry(0.16, 0.26, 0.05), glowMat(P.goldLight, 0.35), false), Math.sin(a) * 0.91, 1.3, Math.cos(a) * 0.91);
+        w.rotation.y = a;
+        root.add(w);
+    }
+    root.add(place(mesh(new RoundedBoxGeometry(0.34, 0.56, 0.12, 2, 0.04), mat(P.wood)), 0, 0.58, 0.9));
+    const dome = place(mesh(new SphereGeometry(0.92, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat('#5E6FA8', { metalness: 0.45, roughness: 0.35, flatShading: false })), 0, 2.1, 0);
+    root.add(dome);
+    const slitMat = new MeshStandardMaterial({ color: '#1C1838', emissive: new Color(P.gold), emissiveIntensity: 0 });
+    const slit = place(new Mesh(new BoxGeometry(0.26, 0.9, 0.06), slitMat), 0, 2.55, 0.55);
+    slit.rotation.x = -0.75;
+    root.add(slit);
+    const tube = place(mesh(new CylinderGeometry(0.09, 0.13, 1.2, 12), mat(P.gold, { metalness: 0.6, roughness: 0.3 })), 0, 2.9, 0.42);
+    tube.rotation.x = -0.75;
+    root.add(tube);
+    const beam = place(new Group(), 0, 3.25, 0.78);
+    const b = beamMesh('#FFE9B5', 0.26);
+    b.scale.set(0.9, 26, 0.9);
+    b.rotation.x = Math.PI - 0.75;
+    beam.add(b);
+    beam.visible = false;
+    root.add(beam);
+    const halo = place(glowSprite(P.gold, 2.6, 0.85), 0, 3.25, 0.78);
+    halo.visible = false;
+    root.add(halo);
+    const light = place(new PointLight('#FFE2A8', 0, 14, 1.5), 0, 3.0, 0.6);
+    root.add(light);
+    let lit = false;
+    return {
+        root,
+        lamp: new Vector3(0, 3.25, 0.78),
+        setLit (v: boolean)
+        {
+            lit = v;
+            beam.visible = v;
+            halo.visible = v;
+            slitMat.emissiveIntensity = v ? 1.8 : 0;
+            light.intensity = v ? 10 : 0;
+        },
+        update (t: number)
+        {
+            if (!lit) return;
+            halo.material.opacity = 0.7 + Math.sin(t * 2.5) * 0.15;
+            dome.rotation.y = Math.sin(t * 0.25) * 0.2;
+        }
+    };
+}
+
+/** Кристальный шпиль — «дерево» Планеты Света. */
+export function createSpire (s: number, tint = 0): Group
+{
+    const g = new Group();
+    const colors = tint ? ['#B7A8F0', '#D8CFFA'] : ['#9C8CE0', '#C9BEF5'];
+    const m0 = mat(colors[0], { emissive: new Color(colors[0]), emissiveIntensity: 0.18, roughness: 0.3 });
+    const m1 = mat(colors[1], { emissive: new Color(colors[1]), emissiveIntensity: 0.12, roughness: 0.3 });
+    const main = place(mesh(new OctahedronGeometry(0.22, 0), m0), 0, 0.55, 0);
+    main.scale.set(1, 3.2, 1);
+    g.add(main);
+    const side = place(mesh(new OctahedronGeometry(0.14, 0), m1), 0.16, 0.3, 0.05);
+    side.scale.set(1, 2.4, 1);
+    side.rotation.z = -0.35;
+    g.add(side);
+    const side2 = place(mesh(new OctahedronGeometry(0.11, 0), m1), -0.14, 0.24, -0.04);
+    side2.scale.set(1, 2.2, 1);
+    side2.rotation.z = 0.4;
+    g.add(side2);
+    g.scale.setScalar(s);
+    return g;
+}
+
+export function createVioletRock (s: number): Mesh
+{
+    const m = mesh(new DodecahedronGeometry(0.26, 0), mat('#5D5692'), true, true);
+    m.scale.set(s, s * 0.7, s * 0.9);
+    return m;
+}
+
+/** Звёздная арка: два кристальных столба и звезда между ними. */
+export function createArch (): Group
+{
+    const g = new Group();
+    for (const x of [-0.75, 0.75])
+    {
+        const p = place(mesh(new CylinderGeometry(0.1, 0.16, 1.6, 6), mat('#C9BEF5', { emissive: new Color('#9C8CE0'), emissiveIntensity: 0.2 })), x, 0.8, 0);
+        g.add(p);
+        g.add(place(mesh(new OctahedronGeometry(0.14, 0), glowMat(P.goldLight, 0.6)), x, 1.72, 0));
+    }
+    const top = place(mesh(new TorusGeometry(0.75, 0.05, 6, 24, Math.PI), mat('#C9BEF5', { emissive: new Color('#9C8CE0'), emissiveIntensity: 0.25 })), 0, 1.6, 0);
+    g.add(top);
+    return g;
+}
+
+/** Два параллельных светящихся рельса — станция про параллельные прямые. */
+export function createRails (): Group
+{
+    const g = new Group();
+    for (const [y, c] of [[0.5, P.gold], [0.95, '#B7A8F0']] as const)
+    {
+        const rail = place(new Mesh(new BoxGeometry(1.7, 0.05, 0.05), glowMat(c, 0.9)), 0, y, 0);
+        rail.rotation.z = 0.35;
+        g.add(rail);
+    }
+    for (const x of [-0.85, 0.85]) g.add(place(mesh(new CylinderGeometry(0.04, 0.05, 1.3, 6), mat('#3B3478')), x, 0.65, -0.05));
+    return g;
 }

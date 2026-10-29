@@ -614,3 +614,82 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
+
+/* ---------- две планеты и два предмета ---------- */
+
+:root {
+    --violet: #6F5FC9;
+    --violet-ink: #4B3F99;
+    --violet-soft: #ECE8FB;
+}
+
+.planet-switch {
+    position: absolute; right: 12px; top: 12px;
+    display: flex; gap: 6px; flex-direction: column; align-items: stretch;
+}
+.planet-chip {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 6px 12px; border-radius: 12px; cursor: pointer;
+    border: 1.5px solid rgba(255, 255, 255, .25); background: rgba(13, 21, 32, .55); color: #F4F2EA;
+    text-align: left; backdrop-filter: blur(4px);
+}
+.planet-chip span:first-child { font-size: 1.1rem; }
+.planet-chip b { display: block; font-size: .9rem; }
+.planet-chip small { display: block; font-size: .72rem; opacity: .8; }
+.planet-chip.ice[aria-pressed="true"] { background: #E3ECE7; color: var(--ink); border-color: #72998B; }
+.planet-chip.light[aria-pressed="true"] { background: var(--violet-soft); color: var(--violet-ink); border-color: var(--violet); }
+@media (max-width: 520px) {
+    .planet-switch { top: auto; bottom: calc(84px + var(--safe-bottom)); right: 12px; flex-direction: row; }
+    .planet-chip small { display: none; }
+    .map-title { right: 12px; }
+}
+.overlay.planet-light .station-btn.next { border-color: var(--violet); }
+.overlay.planet-light .station-btn.done .num { background: #E2C47E; border-color: #E2C47E; }
+.story-intro.light { background: radial-gradient(ellipse at center, rgba(14, 10, 31, .15), rgba(14, 10, 31, .7)); }
+.avatar.stargazer { background: #3B3478; }
+.avatar.stargazer::after { background: #EBD3A0; border-radius: 2px; transform: rotate(45deg); }
+.beacon.violet { background: radial-gradient(circle, #E2C47E 0 30%, rgba(111, 95, 201, .45) 31% 60%, transparent 61%); }
+
+/* лаборатория луча */
+.formula-box span b { font-size: 1.05rem; font-family: "Cambria Math", "Times New Roman", serif; font-style: italic; }
+.steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stepper {
+    display: grid; grid-template-columns: 52px 1fr 52px; grid-template-rows: auto 52px; gap: 4px 6px; align-items: center;
+    background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px;
+}
+.stepper-label { grid-column: 1 / -1; font-size: .85rem; font-weight: 700; color: var(--ink-2); text-align: center; }
+.stepper .btn { min-height: 52px; font-size: 1.4rem; padding: 0; }
+.stepper-value { text-align: center; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.miss-box { background: var(--terra-soft); border-color: #E9C3B2; }
+.miss-box b { color: var(--terra-ink); }
+.label3d.axis { background: transparent; box-shadow: none; color: #F2EEFF; font-size: 13px; font-style: italic; }
+
+/* конспект: предметы */
+.subject-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.subject-tab {
+    display: grid; gap: 2px; text-align: left; padding: 10px 14px; min-height: 56px; cursor: pointer;
+    border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 800; font-size: 1rem;
+}
+.subject-tab small { font-weight: 500; color: var(--ink-2); font-size: .8rem; }
+.subject-tab.physics[aria-selected="true"] { border-color: var(--env-ink); background: var(--env-soft); }
+.subject-tab.math[aria-selected="true"] { border-color: var(--violet); background: var(--violet-soft); }
+.subject-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip.subject-chip.physics { background: var(--env-soft); border-color: #BCD3C8; color: var(--env-ink); }
+.chip.subject-chip.math { background: var(--violet-soft); border-color: #CFC7F2; color: var(--violet-ink); }
+.topic-tile.math { border-left: 4px solid var(--violet); }
+.topic-tile.physics { border-left: 4px solid var(--env); }
+.card.quick.physics { border-top: 4px solid var(--env); }
+.card.quick.math { border-top: 4px solid var(--violet); }
+.quick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.quick-item {
+    display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; width: 100%;
+    text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer;
+}
+.quick-item .formula { justify-self: start; }
+.quick-item .small { grid-column: 1 / -1; }
+details.advanced summary { cursor: pointer; font-weight: 800; min-height: 32px; display: flex; align-items: center; }
+details.advanced ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.exp-card.math { border-left: 4px solid var(--violet); }
+.btn.cross { border-color: #E2C47E; }
+.kn-node.math { border-color: var(--violet); }
+.kn-node.math .kn-dots span.on { background: var(--violet); border-color: var(--violet); }

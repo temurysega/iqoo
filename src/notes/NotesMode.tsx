@@ -1,24 +1,37 @@
 import { useMemo, useRef, useState } from 'react';
-import { NotesRoute, notesBack, notesPush, openLab, showToast, switchMode, updateSettings, useApp } from '../app/store';
-import { lab } from '../lab/controller';
+import { launchTask } from '../app/launch';
+import { NotesRoute, notesBack, notesPush, setState, showToast, switchMode, updateSettings, useApp } from '../app/store';
+import { AnyTaskId, PLANET_TASKS, taskMeta } from '../learning/catalog';
 import { deriveStatuses, recentMistakes, statusChips } from '../learning/status';
-import { TASKS, TaskId } from '../learning/tasks';
-import { RELATION_LABEL, RELATIONS, SOURCES, TOPIC_ORDER, TopicId, TOPICS } from '../learning/topics';
-import { saveJsonFile } from '../platform/native';
-import { experimentForAttempt, experimentsForTopic, listAttempts, listEvents, listExperiments, topicNoteId } from '../storage/repo';
+import { SUBJECT_ORDER, SUBJECTS, SubjectId } from '../learning/subjects';
+import { RELATION_LABEL, RELATIONS, SOURCES, TOPIC_ORDER, TopicId, TOPICS, topicsOf } from '../learning/topics';
+import { copyText, saveJsonFile, saveTextFile } from '../platform/native';
+import type { Audience } from '../shared/model';
+import { experimentForAttempt, experimentsForTopic, listAttempts, listEvents, listExperiments, listMathAttempts, topicNoteId } from '../storage/repo';
 import { backupCurrent, checkImport, exportAll, getBackup, importAll } from '../storage/transfer';
 import { ExperimentCard } from '../ui/ExperimentCard';
 import { formatDate, useDb } from '../ui/hooks';
 import { NoteEditor } from './Editor';
+import { buildKonspekt, konspektFileName } from './exportKonspekt';
 import { addPersonalLink, KnowledgeMap, removePersonalLink } from './KnowledgeMap';
 
 // Конспект — полноценный способ работать с тем же материалом без сюжета.
 
-function startLab (taskId: TaskId, topicId: TopicId | null)
+function startLab (taskId: AnyTaskId, topicId: TopicId | null)
 {
     switchMode('adventure', { topicId });
-    openLab(taskId);
-    void lab.openTask(taskId);
+    launchTask(taskId);
+}
+
+function firstSentence (text: string): string
+{
+    const first = text.split('. ')[0];
+    return /[.!?]$/.test(first) ? first : `${first}.`;
+}
+
+function transferOf (subject: SubjectId): AnyTaskId
+{
+    return PLANET_TASKS[SUBJECTS[subject].planet].transfer;
 }
 
 function Crumbs ({ title }: { title: string })
@@ -65,17 +78,105 @@ function useStatuses ()
     return { statuses: useMemo(() => deriveStatuses(events ?? [], experiments ?? []), [events, experiments]), experiments };
 }
 
+function SubjectTabs ()
+{
+    const subject = useApp(s => s.subject);
+    return (
+        <div className="subject-tabs" role="tablist" aria-label="Предмет">
+            {SUBJECT_ORDER.map(id => (
+                <button key={id} role="tab" aria-selected={subject === id} className={`subject-tab ${id}`} onClick={() => setState({ subject: id })}>
+                    <span aria-hidden="true">{SUBJECTS[id].icon}</span> {SUBJECTS[id].title}
+                    <small>{SUBJECTS[id].tagline}</small>
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** «Забрать конспект»: файл Markdown (на Android — «Поделиться») или копия в буфер. */
+function TakeKonspekt ({ subject, topicId, label }: { subject: SubjectId; topicId?: TopicId; label: string })
+{
+    const audience = useApp(s => s.settings.audience);
+    const [busy, setBusy] = useState(false);
+    const make = () => buildKonspekt(subject, topicId ? [topicId] : undefined, audience !== 'school' || !!topicId);
+    const save = async () =>
+    {
+        setBusy(true);
+        try
+        {
+            const text = await make();
+            const how = await saveTextFile(konspektFileName(subject, topicId), text, 'text/markdown', 'Конспект', `Конспект: ${topicId ? TOPICS[topicId].title : SUBJECTS[subject].title}`);
+            showToast(how === 'shared' ? 'Конспект готов — выбери, куда сохранить' : 'Конспект скачан (.md)');
+        }
+        catch (err)
+        {
+            console.error(err);
+            showToast('Не удалось сохранить конспект');
+        }
+        finally
+        {
+            setBusy(false);
+        }
+    };
+    const copy = async () =>
+    {
+        const ok = await copyText(await make());
+        showToast(ok ? 'Конспект скопирован в буфер обмена' : 'Не удалось скопировать');
+    };
+    return (
+        <div className="row">
+            <button className="btn primary" disabled={busy} onClick={() => void save()}>{label}</button>
+            <button className="btn soft" disabled={busy} onClick={() => void copy()}>Скопировать текст</button>
+        </div>
+    );
+}
+
 function Home ()
 {
     const { statuses, experiments } = useStatuses();
     const last = experiments?.[0];
+    const subject = useApp(s => s.subject);
+    const audience = useApp(s => s.settings.audience);
     const flags = useApp(s => s.progress.storyFlags);
+    const student = audience === 'student';
+    const transfer = transferOf(subject);
+    const transferDone = subject === 'physics' ? flags.rescueDocked : flags.bridgeDone;
+    const ids = topicsOf(subject);
+
     return (
         <>
             <div className="stack" style={{ gap: 4 }}>
-                <h1>Конспект</h1>
-                <p className="muted">Темы, карта понятий, твои записи и карточки опытов. Всё, что ты делаешь в приключении, появляется здесь.</p>
+                <h1>{student ? 'Быстрый конспект' : 'Конспект'}</h1>
+                <p className="muted">{student
+                    ? 'Главное по темам за минуту: формулы, определения и строгий блок для старшеклассника и студента. Конспект можно забрать файлом.'
+                    : 'Темы, карта понятий, твои записи и карточки опытов. Всё, что ты делаешь в приключении, появляется здесь.'}</p>
             </div>
+
+            <SubjectTabs />
+
+            {student && (
+                <section className={`card quick stack ${subject}`}>
+                    <div className="row between">
+                        <h2>{SUBJECTS[subject].title}: главное</h2>
+                        <span className="chip">{SUBJECTS[subject].tagline}</span>
+                    </div>
+                    <ul className="quick-list">
+                        {ids.map(id =>
+                        {
+                            const t = TOPICS[id];
+                            return (
+                                <li key={id}>
+                                    <button className="quick-item" onClick={() => notesPush({ name: 'topic', topicId: id })}>
+                                        <b>{t.title}</b>{t.formula && <span className="formula">{t.formula}</span>}
+                                        <span className="small muted">{firstSentence(t.theory[0])}</span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <TakeKonspekt subject={subject} label={`Забрать конспект: ${SUBJECTS[subject].title} (.md)`} />
+                </section>
+            )}
 
             {last && (
                 <section className="stack">
@@ -85,13 +186,13 @@ function Home ()
             )}
 
             <section className="stack">
-                <h2>Темы</h2>
+                <h2>Темы: {SUBJECTS[subject].title.toLowerCase()}</h2>
                 <div className="topic-grid">
-                    {TOPIC_ORDER.map(id =>
+                    {ids.map(id =>
                     {
                         const t = TOPICS[id];
                         return (
-                            <button key={id} className="topic-tile" onClick={() => notesPush({ name: 'topic', topicId: id })}>
+                            <button key={id} className={`topic-tile ${t.subject}`} onClick={() => notesPush({ name: 'topic', topicId: id })}>
                                 <h3>{t.title} {t.formula && <span className="formula">{t.formula}</span>}</h3>
                                 <span className="small muted">{t.opens}</span>
                                 <span className="chips">{statusChips(statuses[id]).map(c => <span key={c.key} className={`chip ${c.tone}`}>{c.label}</span>)}</span>
@@ -99,13 +200,14 @@ function Home ()
                         );
                     })}
                 </div>
+                {!student && <TakeKonspekt subject={subject} label="Забрать конспект (.md)" />}
             </section>
 
             <section className="home-actions" aria-label="Разделы">
                 <button className="btn soft" onClick={() => notesPush({ name: 'graph' })}>Карта понятий</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'diary' })}>Все опыты</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'mistakes' })}>Последние ошибки</button>
-                <button className="btn soft" onClick={() => startLab('rescue', 'force')}>Проверить себя: новая задача{flags.rescueDocked ? ' ✓' : ''}</button>
+                <button className="btn soft" onClick={() => startLab(transfer, taskMeta(transfer).primaryTopicId)}>Проверить себя: {taskMeta(transfer).title}{transferDone ? ' ✓' : ''}</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'data' })}>Данные и настройки</button>
             </section>
         </>
@@ -117,20 +219,25 @@ function TopicPage ({ topicId }: { topicId: TopicId })
     const t = TOPICS[topicId];
     const { statuses } = useStatuses();
     const links = useApp(s => s.progress.personalLinks);
+    const audience = useApp(s => s.settings.audience);
     const exps = useDb(() => experimentsForTopic(topicId), [topicId], ['experiments']);
     const others = (exps ?? []).filter(e => e.noteId !== topicNoteId(topicId));
     const [linkTarget, setLinkTarget] = useState<TopicId | ''>('');
     const [linkLabel, setLinkLabel] = useState('');
     const rel = RELATIONS.filter(r => r.source === topicId || r.target === topicId);
     const mine = links.filter(l => l.source === topicId || l.target === topicId);
-    const task = TASKS[t.labTaskId];
+    const task = taskMeta(t.labTaskId as AnyTaskId);
+    const transfer = transferOf(t.subject);
 
     return (
         <>
-            <Crumbs title="Тема" />
+            <Crumbs title={`Тема · ${SUBJECTS[t.subject].title}`} />
             <div className="stack" style={{ gap: 8 }}>
                 <h1 className="row">{t.title} {t.formula && <span className="formula">{t.formula}</span>}</h1>
-                <div className="chips">{statusChips(statuses[topicId]).map(c => <span key={c.key} className={`chip ${c.tone}`}>{c.label}</span>)}</div>
+                <div className="chips">
+                    <span className={`chip subject-chip ${t.subject}`}>{SUBJECTS[t.subject].icon} {SUBJECTS[t.subject].title}</span>
+                    {statusChips(statuses[topicId]).map(c => <span key={c.key} className={`chip ${c.tone}`}>{c.label}</span>)}
+                </div>
             </div>
 
             <section className="card theory">
@@ -138,13 +245,24 @@ function TopicPage ({ topicId }: { topicId: TopicId })
                 <div className="sources">{t.sourceIds.map(id => <span key={id}>Источник: {SOURCES[id].title}</span>)}</div>
             </section>
 
+            <details className="card advanced" open={audience === 'student'}>
+                <summary>Для старшеклассника и студента</summary>
+                <ul>{t.advanced.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </details>
+
             <section className="card stack">
                 <h3>Посмотреть в опыте</h3>
                 <p className="small muted">{t.opens}</p>
                 <div className="row">
-                    <button className="btn primary" onClick={() => startLab(task.id, topicId)}>Лаборатория: {task.title}</button>
-                    {topicId !== 'idealization' && <button className="btn soft" onClick={() => startLab('rescue', topicId)}>Проверить себя</button>}
+                    <button className="btn primary" onClick={() => startLab(task.id, topicId)}>{t.subject === 'math' ? 'Обсерватория' : 'Лаборатория'}: {task.title}</button>
+                    {topicId !== 'idealization' && topicId !== 'coords' && <button className="btn soft" onClick={() => startLab(transfer, topicId)}>Проверить себя</button>}
                 </div>
+            </section>
+
+            <section className="card stack">
+                <h3>Забрать конспект темы</h3>
+                <p className="small muted">Теория, формулы, блок для студента, твои заметки и выводы из опытов — одним файлом.</p>
+                <TakeKonspekt subject={t.subject} topicId={topicId} label="Скачать .md" />
             </section>
 
             <section className="stack">
@@ -166,10 +284,11 @@ function TopicPage ({ topicId }: { topicId: TopicId })
                     {rel.map(r =>
                     {
                         const other = r.source === topicId ? r.target : r.source;
+                        const cross = TOPICS[other].subject !== t.subject;
                         return (
                             <div className="relation" key={r.id}>
                                 <span className="kind">{r.source === topicId ? RELATION_LABEL[r.kind] : `${RELATION_LABEL[r.kind]} (обратно)`}</span>
-                                <button className="btn small soft" onClick={() => notesPush({ name: 'topic', topicId: other })}>{TOPICS[other].title}</button>
+                                <button className={`btn small soft ${cross ? 'cross' : ''}`} onClick={() => notesPush({ name: 'topic', topicId: other })}>{cross ? `${SUBJECTS[TOPICS[other].subject].icon} ` : ''}{TOPICS[other].title}</button>
                                 <span className="small muted">{r.note}</span>
                             </div>
                         );
@@ -190,7 +309,7 @@ function TopicPage ({ topicId }: { topicId: TopicId })
                 <div className="row">
                     <select aria-label="Связать с темой" style={{ flex: '1 1 160px' }} value={linkTarget} onChange={e => setLinkTarget(e.target.value as TopicId | '')}>
                         <option value="">Добавить личную связь с темой…</option>
-                        {TOPIC_ORDER.filter(id => id !== topicId).map(id => <option key={id} value={id}>{TOPICS[id].title}</option>)}
+                        {TOPIC_ORDER.filter(id => id !== topicId).map(id => <option key={id} value={id}>{SUBJECTS[TOPICS[id].subject].icon} {TOPICS[id].title}</option>)}
                     </select>
                     <input type="text" style={{ flex: '2 1 200px' }} placeholder="Почему они связаны (необязательно)" value={linkLabel} maxLength={60} onChange={e => setLinkLabel(e.target.value)} />
                     <button className="btn soft" disabled={!linkTarget} onClick={() => { if (linkTarget) void addPersonalLink(topicId, linkTarget, linkLabel); setLinkTarget(''); setLinkLabel(''); }}>Связать</button>
@@ -208,7 +327,7 @@ function DiaryPage ()
             <Crumbs title="Все опыты" />
             <h1>Все опыты</h1>
             <p className="muted small">Та же история, что и в дневнике исследователя. Повторный просмотр не создаёт новую попытку.</p>
-            {list && list.length === 0 && <div className="empty">Опытов пока нет. Начни с лаборатории «Участок без питания».</div>}
+            {list && list.length === 0 && <div className="empty">Опытов пока нет. Начни с лаборатории «Участок без питания» или с «Звёздной арки» на Планете Света.</div>}
             {list?.map(e => <ExperimentCard key={e.id} experimentId={e.id} variant="compact" context="notes" />)}
         </>
     );
@@ -217,19 +336,20 @@ function DiaryPage ()
 function MistakesPage ()
 {
     const attempts = useDb(listAttempts, [], ['attempts']);
-    const items = useMemo(() => recentMistakes(attempts ?? []), [attempts]);
-    const open = async (attemptId: string, taskId: TaskId) =>
+    const mathAttempts = useDb(listMathAttempts, [], ['mathAttempts']);
+    const items = useMemo(() => recentMistakes(attempts ?? [], 30, mathAttempts ?? []), [attempts, mathAttempts]);
+    const open = async (attemptId: string, taskId: AnyTaskId) =>
     {
         const exp = await experimentForAttempt(attemptId);
         if (exp) notesPush({ name: 'experiment', experimentId: exp.id });
-        else startLab(taskId, TASKS[taskId].primaryTopicId);
+        else startLab(taskId, taskMeta(taskId).primaryTopicId);
     };
     return (
         <>
             <Crumbs title="Последние ошибки" />
             <h1>Последние ошибки</h1>
             <p className="muted small">Где прогноз разошёлся с наблюдением и какие попытки не получились. Это не оценка — это места, к которым полезно вернуться.</p>
-            {attempts && items.length === 0 && <div className="empty">Ошибок пока нет — или ещё не было попыток.</div>}
+            {attempts && mathAttempts && items.length === 0 && <div className="empty">Ошибок пока нет — или ещё не было попыток.</div>}
             {items.map(m => (
                 <div className="card row between" key={m.id}>
                     <div>
@@ -312,14 +432,29 @@ function DataPage ()
         setReport('Данные восстановлены из резервной копии.');
     };
 
+    const setAudience = (a: Audience) => void updateSettings({ audience: a });
+
     return (
         <>
             <Crumbs title="Данные и настройки" />
             <h1>Данные и настройки</h1>
 
             <section className="card stack">
+                <h3>Кто занимается</h3>
+                <div className="options">
+                    <button className="option" aria-pressed={settings.audience !== 'student'} onClick={() => setAudience('school')}>
+                        <span className="dot" aria-hidden="true" />Школьник: сначала приключение и опыты
+                    </button>
+                    <button className="option" aria-pressed={settings.audience === 'student'} onClick={() => setAudience('student')}>
+                        <span className="dot" aria-hidden="true" />Старшеклассник или студент: быстрый конспект и строгие формулировки
+                    </button>
+                </div>
+                <p className="tiny muted">Выбор ничего не запрещает: оба режима доступны всегда.</p>
+            </section>
+
+            <section className="card stack">
                 <h3>Экспорт и импорт</h3>
-                <p className="small muted">Записи хранятся только на устройстве. Экспорт содержит версию схемы, заметки, карточки и условия опытов — сохрани файл, чтобы не потерять записи при удалении приложения.</p>
+                <p className="small muted">Записи хранятся только на устройстве. Экспорт содержит версию схемы, заметки, карточки и условия опытов обоих предметов — сохрани файл, чтобы не потерять записи при удалении приложения.</p>
                 <div className="row">
                     <button className="btn primary" disabled={busy} onClick={() => void doExport()}>Экспортировать</button>
                     <button className="btn soft" disabled={busy} onClick={() => fileRef.current?.click()}>Импортировать файл</button>
@@ -339,7 +474,7 @@ function DataPage ()
 
             <section className="card stack small">
                 <h3>О приложении</h3>
-                <p>«Живой конспект» — учебное приключение и связанные заметки по механике: инерция, сила, масса. Модель {`newton-1d@1`}: одна ось, шаг 1/120 с, без сопротивления.</p>
+                <p>«Живой конспект» — учебное приключение и связанные заметки. Физика на Ледяной планете (инерция, сила, масса; модель newton-1d@1, шаг 1/120 с, без сопротивления) и математика на Планете Света (линейная функция; модель beam-line@1).</p>
                 <p className="muted">Аккаунт, имя и возраст не нужны. Текст заметок не попадает в технические логи. Сторонние лицензии — в docs/SOURCES.md.</p>
             </section>
         </>

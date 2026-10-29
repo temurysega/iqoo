@@ -23,18 +23,23 @@ export function initNative (handlers: { back: () => boolean; background: () => v
 /** Экспорт: на Android — системное меню «Поделиться» (Диск, Файлы, мессенджер); в браузере — скачивание. */
 export async function saveJsonFile (fileName: string, json: string): Promise<'shared' | 'downloaded'>
 {
+    return saveTextFile(fileName, json, 'application/json', 'Экспорт «Живого конспекта»', 'Резервная копия заметок и опытов');
+}
+
+export async function saveTextFile (fileName: string, text: string, mime: string, title: string, description: string): Promise<'shared' | 'downloaded'>
+{
     if (isNative)
     {
-        const res = await Filesystem.writeFile({ path: fileName, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
+        const res = await Filesystem.writeFile({ path: fileName, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
         await Share.share({
-            title: 'Экспорт «Живого конспекта»',
-            text: 'Резервная копия заметок и опытов',
+            title,
+            text: description,
             files: [res.uri],
             dialogTitle: 'Сохранить или отправить файл'
         });
         return 'shared';
     }
-    const blob = new Blob([json], { type: 'application/json' });
+    const blob = new Blob([text], { type: `${mime};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -44,4 +49,26 @@ export async function saveJsonFile (fileName: string, json: string): Promise<'sh
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     return 'downloaded';
+}
+
+/** Копирование в буфер обмена с запасным путём для старых WebView. */
+export async function copyText (text: string): Promise<boolean>
+{
+    try
+    {
+        await navigator.clipboard.writeText(text);
+        return true;
+    }
+    catch
+    {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+    }
 }

@@ -8,8 +8,8 @@ export interface Hint
     id: string;
     level: 1 | 2 | 3;
     text: string;
-    /** Что дополнительно показывает сцена на этом уровне. */
-    reveal?: 'arrows' | 'reverse' | 'graphs' | 'midpoint';
+    /** Что дополнительно показывает сцена на этом уровне (физика: стрелки, графики…; математика: Δx и Δy). */
+    reveal?: 'arrows' | 'reverse' | 'graphs' | 'midpoint' | 'deltas';
 }
 
 export interface PredictionOption
@@ -21,6 +21,7 @@ export interface PredictionOption
 export interface TaskDef
 {
     id: TaskId;
+    subject: 'physics';
     order: number;
     station: string;
     title: string;
@@ -53,6 +54,7 @@ const TRACK = { min: 0, max: 12 };
 export const TASKS: Record<TaskId, TaskDef> = {
     unpowered: {
         id: 'unpowered',
+        subject: 'physics',
         order: 1,
         station: 'Станция «Тихий участок»',
         title: 'Участок без питания',
@@ -89,6 +91,7 @@ export const TASKS: Record<TaskId, TaskDef> = {
     },
     lighthouse: {
         id: 'lighthouse',
+        subject: 'physics',
         order: 2,
         station: 'Маяк',
         title: 'Остановка у маяка',
@@ -125,6 +128,7 @@ export const TASKS: Record<TaskId, TaskDef> = {
     },
     cargo: {
         id: 'cargo',
+        subject: 'physics',
         order: 3,
         station: 'Причал с грузом',
         title: 'Дополнительный груз',
@@ -161,6 +165,7 @@ export const TASKS: Record<TaskId, TaskDef> = {
     },
     rescue: {
         id: 'rescue',
+        subject: 'physics',
         order: 4,
         station: 'Спасательный аппарат',
         title: 'Спасательный аппарат',

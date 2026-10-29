@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { ReactNode, useEffect, useId, useState } from 'react';
 import { closeLab, setState, switchMode, updateSettings, useApp } from '../../app/store';
 import { describeResult, lab, LabSnapshot, ProgramStep } from '../../lab/controller';
 import { nextTask, TASKS, TaskDef } from '../../learning/tasks';
@@ -183,16 +183,34 @@ function StatusLine ({ s, task }: { s: LabSnapshot; task: TaskDef })
 
 function PredictionModal ({ task }: { task: TaskDef })
 {
+    return (
+        <PredictionCard
+            prediction={task.prediction}
+            note={task.id === 'cargo' ? <>Изменилась только масса: <b>2 кг → 4 кг</b>. Сила двигателей и все остальные условия — прежние.</> : null}
+            onRecord={(choice, text) => lab.recordPrediction(choice, text)}
+            onSkip={() => lab.skipPrediction()}
+        />
+    );
+}
+
+/** Прогноз до запуска: общий для всех лабораторий. Ответ не оценивается. */
+export function PredictionCard ({ prediction, note, onRecord, onSkip }: {
+    prediction: { question: string; options: { id: string; text: string }[] };
+    note?: ReactNode;
+    onRecord: (choice: string | null, text: string) => void;
+    onSkip: () => void;
+})
+{
     const [choice, setChoice] = useState<string | null>(null);
     const [text, setText] = useState('');
     return (
         <div className="modal-back">
             <div className="modal" role="dialog" aria-labelledby="pred-title">
                 <p className="tiny muted">Прогноз до запуска · ответ не оценивается и не мешает опыту</p>
-                {task.id === 'cargo' && <p className="hint-box" style={{ margin: '8px 0' }}>Изменилась только масса: <b>2 кг → 4 кг</b>. Сила двигателей и все остальные условия — прежние.</p>}
-                <h2 id="pred-title">{task.prediction.question}</h2>
+                {note && <p className="hint-box" style={{ margin: '8px 0' }}>{note}</p>}
+                <h2 id="pred-title">{prediction.question}</h2>
                 <div className="options">
-                    {task.prediction.options.map(o => (
+                    {prediction.options.map(o => (
                         <button key={o.id} className="option" aria-pressed={choice === o.id} onClick={() => setChoice(o.id)}>
                             <span className="dot" aria-hidden="true" />{o.text}
                         </button>
@@ -201,8 +219,8 @@ function PredictionModal ({ task }: { task: TaskDef })
                 <label className="small muted" htmlFor="pred-text">Своими словами (необязательно)</label>
                 <input id="pred-text" type="text" value={text} maxLength={300} onChange={e => setText(e.target.value)} placeholder="Я думаю, что…" />
                 <div className="row end" style={{ marginTop: 14 }}>
-                    <button className="btn ghost" onClick={() => lab.skipPrediction()}>Пропустить</button>
-                    <button className="btn primary" disabled={!choice && !text.trim()} onClick={() => lab.recordPrediction(choice, text)}>Записать прогноз</button>
+                    <button className="btn ghost" onClick={onSkip}>Пропустить</button>
+                    <button className="btn primary" disabled={!choice && !text.trim()} onClick={() => onRecord(choice, text)}>Записать прогноз</button>
                 </div>
             </div>
         </div>

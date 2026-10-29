@@ -1,5 +1,8 @@
-import type { Attempt, Experiment, LearningEvent } from '../shared/model';
-import { TASKS, TaskId } from './tasks';
+import { fmt } from '../math/beam';
+import type { Attempt, Experiment, LearningEvent, MathAttempt } from '../shared/model';
+import type { AnyTaskId } from './catalog';
+import { MATH_TASKS } from './mathTasks';
+import { TASKS } from './tasks';
 import { TOPIC_ORDER, TopicId } from './topics';
 
 // Учебные статусы выводятся из сохранённых наблюдаемых событий.
@@ -82,7 +85,7 @@ export interface MistakeItem
 {
     id: string;
     attemptId: string;
-    taskId: TaskId;
+    taskId: AnyTaskId;
     at: number;
     title: string;
     detail: string;
@@ -93,9 +96,29 @@ function maxX (a: Attempt): number
     return a.samples.reduce((m, s) => Math.max(m, s.x), a.conditions.x0);
 }
 
-export function recentMistakes (attempts: Attempt[], limit = 20): MistakeItem[]
+export function recentMistakes (attempts: Attempt[], limit = 20, mathAttempts: MathAttempt[] = []): MistakeItem[]
 {
     const items: MistakeItem[] = [];
+    // Обсерватория: прогноз не совпал или луч прошёл мимо звёзд.
+    const predicted = new Set<string>();
+    for (const a of mathAttempts)
+    {
+        const task = MATH_TASKS[a.taskId];
+        if (!task) continue;
+        const pred = a.prediction;
+        const predKey = `${a.taskId}-${pred?.at ?? 0}`;
+        if (pred?.optionId && pred.optionId !== 'unsure' && pred.optionId !== task.prediction.matchingId && !predicted.has(predKey))
+        {
+            predicted.add(predKey);
+            const opt = task.prediction.options.find(o => o.id === pred.optionId);
+            items.push({ id: `${a.id}-pred`, attemptId: a.id, taskId: a.taskId, at: a.endedAt, title: 'Прогноз не совпал с наблюдением', detail: `${task.title}: «${opt?.text ?? pred.text}»` });
+        }
+        if (!a.success)
+        {
+            const missed = a.targets.filter((_, i) => !a.hits[i]).map(p => `(${fmt(p.x)}; ${fmt(p.y)})`).join(', ');
+            items.push({ id: `${a.id}-miss`, attemptId: a.id, taskId: a.taskId, at: a.endedAt, title: 'Луч прошёл мимо звёзд', detail: `${task.title}: k = ${fmt(a.k)}, b = ${fmt(a.b)}; мимо ${missed}` });
+        }
+    }
     for (const a of attempts)
     {
         const task = TASKS[a.taskId];

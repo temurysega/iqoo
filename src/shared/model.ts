@@ -1,3 +1,5 @@
+import type { AnyTaskId } from '../learning/catalog';
+import type { MathTaskId, Pt } from '../learning/mathTasks';
 import type { TaskId } from '../learning/tasks';
 import type { TopicId } from '../learning/topics';
 import type { Conditions, Goal, InputEvent, Sample, SimState } from '../simulation/types';
@@ -63,7 +65,7 @@ export interface Experiment
 {
     id: string;
     attemptId: string;
-    taskId: TaskId;
+    taskId: AnyTaskId;
     topicIds: TopicId[];
     noteId: string;
     blockId: string;
@@ -108,7 +110,7 @@ export interface LearningEvent
     id: string;
     type: LearningEventType;
     at: number;
-    taskId: TaskId | null;
+    taskId: AnyTaskId | null;
     attemptId: string | null;
     experimentId: string | null;
     topicIds: TopicId[];
@@ -128,16 +130,50 @@ export interface Progress
 {
     id: 'progress';
     /** Сюжет хранится отдельно от учебных статусов. */
-    storyFlags: { delivered: TaskId[]; lighthouseLit: boolean; rescueDocked: boolean };
+    storyFlags: StoryFlags;
     /** topicId → id событий-доказательств. Статусы выводятся из событий. */
     topicEvidenceIds: Partial<Record<TopicId, string[]>>;
     personalLinks: PersonalLink[];
 }
 
+export interface StoryFlags
+{
+    delivered: AnyTaskId[];
+    lighthouseLit: boolean;
+    rescueDocked: boolean;
+    /** Планета Света: все три звезды зажжены. */
+    observatoryLit: boolean;
+    /** Задача-мост «скорость — это наклон» решена. */
+    bridgeDone: boolean;
+}
+
+/** Попытка в обсерватории: один выстрел лучом с выбранными k и b. */
+export interface MathAttempt
+{
+    id: string;
+    taskId: MathTaskId;
+    modelVersion: string;
+    prediction: Prediction | null;
+    k: number;
+    b: number;
+    targets: Pt[];
+    hits: boolean[];
+    success: boolean;
+    /** Номер выстрела в этом заходе на станцию. */
+    shot: number;
+    hintIds: string[];
+    startedAt: number;
+    endedAt: number;
+}
+
+export type Audience = 'school' | 'student';
+
 export interface Settings
 {
     id: 'settings';
     mode: Mode | null;
+    /** Школьник — через приключение; старшеклассник или студент — быстрый вход в конспект. */
+    audience: Audience | null;
     soundEnabled: boolean;
     reducedMotion: boolean;
     inputMode: 'hold' | 'program';

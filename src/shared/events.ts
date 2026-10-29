@@ -1,8 +1,9 @@
 import { EventBus } from '../game/EventBus';
+import { AnyTaskId, isAnyTaskId } from '../learning/catalog';
 import { isTaskId, TaskId } from '../learning/tasks';
 import { isTopicId, TopicId } from '../learning/topics';
 import type { Direction, SimState } from '../simulation/types';
-import type { AttemptResult, Mode } from './model';
+import type { AttemptResult, Mode, StoryFlags } from './model';
 
 // Контракты событий между оболочкой, игрой и хранилищем (раздел 12).
 // Это наши события, а не API шаблона. payload проверяется до изменения состояния.
@@ -19,11 +20,11 @@ export interface AppEvents
     'mode:change': { mode: Mode; topicId: TopicId | null; experimentId: string | null };
     // Внутренние события игры.
     'scene:ready': { key: 'Map' | 'Lab' };
-    'map:walk-to': { taskId: TaskId };
-    'map:arrived': { taskId: TaskId };
-    'map:progress': { delivered: TaskId[]; lighthouseLit: boolean; rescueDocked: boolean };
+    'map:walk-to': { taskId: AnyTaskId };
+    'map:arrived': { taskId: AnyTaskId };
+    'map:progress': StoryFlags;
     /** Открыт или закрыт диалог станции: камера берёт крупный план. */
-    'map:dialog': { taskId: TaskId | null };
+    'map:dialog': { taskId: AnyTaskId | null };
     'lab:layout': { taskId: TaskId };
 }
 
@@ -38,8 +39,8 @@ const validators: { [K in keyof AppEvents]?: Validator<AppEvents[K]> } = {
     'attempt:finished': p => isId(p.attemptId) && !!p.result,
     'note:open': p => isTopicId(p.topicId) && (p.experimentId === null || isId(p.experimentId)),
     'mode:change': p => (p.mode === 'adventure' || p.mode === 'notes') && (p.topicId === null || isTopicId(p.topicId)),
-    'map:walk-to': p => isTaskId(p.taskId),
-    'map:arrived': p => isTaskId(p.taskId),
+    'map:walk-to': p => isAnyTaskId(p.taskId),
+    'map:arrived': p => isAnyTaskId(p.taskId),
     'lab:layout': p => isTaskId(p.taskId)
 };
 

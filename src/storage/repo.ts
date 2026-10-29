@@ -1,9 +1,11 @@
+import type { MathTaskId } from '../learning/mathTasks';
 import type { TaskId } from '../learning/tasks';
 import { TOPICS, TopicId } from '../learning/topics';
 import {
     Attempt,
     Experiment,
     LearningEvent,
+    MathAttempt,
     Note,
     Progress,
     Settings,
@@ -51,6 +53,7 @@ export function defaultSettings (): Settings
     return {
         id: 'settings',
         mode: null,
+        audience: null,
         soundEnabled: true,
         reducedMotion: prefersReducedMotion(),
         inputMode: 'hold',
@@ -62,7 +65,7 @@ export function defaultProgress (): Progress
 {
     return {
         id: 'progress',
-        storyFlags: { delivered: [], lighthouseLit: false, rescueDocked: false },
+        storyFlags: { delivered: [], lighthouseLit: false, rescueDocked: false, observatoryLit: false, bridgeDone: false },
         topicEvidenceIds: {},
         personalLinks: []
     };
@@ -86,17 +89,25 @@ export async function saveSettings (patch: Partial<Omit<Settings, 'id'>>): Promi
     return next;
 }
 
+function withDefaults (v: Progress | undefined): Progress
+{
+    const d = defaultProgress();
+    const p = { ...d, ...v };
+    p.storyFlags = { ...d.storyFlags, ...(v?.storyFlags ?? {}) };
+    return p;
+}
+
 export async function getProgress (): Promise<Progress>
 {
     const v = await (await db()).get('kv', 'progress');
-    return { ...defaultProgress(), ...(v as Progress | undefined) };
+    return withDefaults(v as Progress | undefined);
 }
 
 export async function updateProgress (fn: (p: Progress) => Progress): Promise<Progress>
 {
     const d = await db();
     const tx = d.transaction('kv', 'readwrite');
-    const cur = { ...defaultProgress(), ...((await tx.store.get('progress')) as Progress | undefined) };
+    const cur = withDefaults((await tx.store.get('progress')) as Progress | undefined);
     const next = fn(clone(cur));
     await tx.store.put(next);
     await tx.done;
@@ -135,6 +146,31 @@ export async function findRecoverable (taskId: TaskId): Promise<Attempt | undefi
 {
     const list = await attemptsForTask(taskId);
     return list.find(a => (a.status === 'running' || a.status === 'paused') && a.endedAt === null && a.checkpoint !== null);
+}
+
+// ---------- попытки в обсерватории ----------
+
+export async function putMathAttempt (a: MathAttempt): Promise<void>
+{
+    await (await db()).put('mathAttempts', a);
+    notifyChanged('mathAttempts');
+}
+
+export async function getMathAttempt (id: string): Promise<MathAttempt | undefined>
+{
+    return (await db()).get('mathAttempts', id);
+}
+
+export async function listMathAttempts (): Promise<MathAttempt[]>
+{
+    const all = await (await db()).getAll('mathAttempts');
+    return all.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export async function mathAttemptsForTask (taskId: MathTaskId): Promise<MathAttempt[]>
+{
+    const all = await (await db()).getAllFromIndex('mathAttempts', 'byTask', taskId);
+    return all.sort((a, b) => b.startedAt - a.startedAt);
 }
 
 // ---------- события и статусы ----------

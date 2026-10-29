@@ -1,13 +1,18 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
+import { launchTask } from '../app/launch';
 import { notesPush, openLab, setState, switchMode } from '../app/store';
 import { lab } from '../lab/controller';
+import { isMathTaskId, taskMeta } from '../learning/catalog';
+import { MATH_TASKS, MathTaskDef } from '../learning/mathTasks';
 import { TASKS } from '../learning/tasks';
 import { TOPICS } from '../learning/topics';
-import { Experiment, MISCONCEPTION_CAPTION, RubricScore } from '../shared/model';
+import { fmt, lineFormula } from '../math/beam';
+import { Attempt, Experiment, MathAttempt, MISCONCEPTION_CAPTION, RubricScore } from '../shared/model';
 import { MODEL_VERSION } from '../simulation/types';
-import { addEvents, getAttempt, getExperiment, getNote, makeEvent, updateExperiment } from '../storage/repo';
+import { addEvents, getAttempt, getExperiment, getMathAttempt, getNote, makeEvent, updateExperiment } from '../storage/repo';
 import { Chart } from './Chart';
 import { formatDate, num, useDb } from './hooks';
+import { LinePlot } from './LinePlot';
 
 interface Props
 {
@@ -27,19 +32,22 @@ const KIND_LABEL: Record<string, string> = {
 export function ExperimentCard ({ experimentId, variant, context }: Props)
 {
     const exp = useDb(async () => (await getExperiment(experimentId)) ?? null, [experimentId], ['experiments']);
-    const attempt = useDb(async () => (exp ? getAttempt(exp.attemptId) : undefined), [exp?.attemptId], ['attempts']);
+    const isMath = !!exp && isMathTaskId(exp.taskId);
+    const attempt = useDb(async () => (exp && !isMath ? getAttempt(exp.attemptId) : undefined), [exp?.attemptId, isMath], ['attempts']);
+    const mathAttempt = useDb(async () => (exp && isMath ? getMathAttempt(exp.attemptId) : undefined), [exp?.attemptId, isMath], ['mathAttempts']);
     const note = useDb(async () => (exp ? getNote(exp.noteId) : undefined), [exp?.noteId], ['notes']);
     const [draft, setDraft] = useState('');
 
     if (exp === undefined) return <div className="card muted small">Загрузка опыта…</div>;
     if (exp === null) return <div className="card small">Опыт не найден: привязка утрачена. Блок можно удалить из заметки.</div>;
 
-    const task = TASKS[exp.taskId];
+    const task = taskMeta(exp.taskId);
     const isCompare = !!exp.misconceptionModelId;
     const blockAlive = note ? note.blockIds.includes(exp.blockId) : true;
-    const pred = attempt?.prediction;
+    const pred = isMath ? mathAttempt?.prediction : attempt?.prediction;
     const predText = pred ? (task.prediction.options.find(o => o.id === pred.optionId)?.text ?? pred.text) : null;
     const primary = TOPICS[exp.topicIds[0]] ?? TOPICS[task.primaryTopicId];
+    const hintCount = isMath ? mathAttempt?.hintIds.length : attempt?.hintIds.length;
 
     const openInNotes = () =>
     {
@@ -55,13 +63,13 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
         if (isCompare)
         {
             switchMode('adventure');
+            setState({ planet: 'ice' });
             openLab('unpowered');
             void lab.startCompare(exp.hypothesis ?? '');
             return;
         }
         if (context === 'notes') switchMode('adventure', { topicId: task.primaryTopicId, experimentId: exp.id });
-        openLab(exp.taskId);
-        void lab.openTask(exp.taskId, { sourceExperimentId: exp.id });
+        launchTask(exp.taskId, { sourceExperimentId: exp.id });
     };
 
     const addConclusion = async () =>
@@ -78,13 +86,14 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
         void updateExperiment(exp.id, { rubricScore: v === '' ? null : (Number(v) as RubricScore) });
     };
 
+    const done = isMath ? !!mathAttempt?.success : attempt?.result?.outcome === 'success' && !isCompare;
     const header = (
         <div className="row between">
             <div>
                 <h3>{isCompare ? 'СБОЙ: проверка гипотезы' : task.title}</h3>
-                <div className="meta">{formatDate(exp.createdAt)} · {primary.title}</div>
+                <div className="meta">{formatDate(exp.createdAt)} · {isMath ? 'Математика' : 'Физика'} · {primary.title}</div>
             </div>
-            {attempt?.result?.outcome === 'success' && !isCompare && <span className="chip done">Цель достигнута</span>}
+            {done && <span className="chip done">Цель достигнута</span>}
         </div>
     );
 
@@ -95,8 +104,9 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
     const chips = (
         <div className="chips">
             {attempt && <span className="chip">{KIND_LABEL[attempt.kind]}</span>}
-            {attempt && (attempt.hintIds.length > 0
-                ? <span className="chip hint">подсказок: {attempt.hintIds.length}</span>
+            {mathAttempt && <span className="chip">выстрел № {mathAttempt.shot}</span>}
+            {hintCount !== undefined && (hintCount > 0
+                ? <span className="chip hint">подсказок: {hintCount}</span>
                 : <span className="chip">без подсказок</span>)}
             {attempt?.recovered && <span className="chip warn">восстановлено после закрытия</span>}
             {exp.stillUnclear && <span className="chip warn">нужна повторная проверка</span>}
@@ -107,7 +117,7 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
     if (variant === 'compact' || variant === 'inline')
     {
         return (
-            <div className={`card exp-card ${variant === 'inline' ? 'raised' : ''}`} contentEditable={false}>
+            <div className={`card exp-card ${variant === 'inline' ? 'raised' : ''} ${isMath ? 'math' : ''}`} contentEditable={false}>
                 {header}
                 {isCompare && <span className="misconception-caption">{MISCONCEPTION_CAPTION}</span>}
                 {conclusion}
@@ -120,10 +130,110 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
         );
     }
 
+    const rubricBlock = (
+        <>
+            <div className="criterion"><b>Что ищем в объяснении:</b> {task.rubric}</div>
+            <label className="small row">
+                Оценка по рубрике (для автора содержания):
+                <select style={{ width: 'auto' }} value={exp.rubricScore === null ? '' : String(exp.rubricScore)} onChange={e => setScore(e.target.value)}>
+                    <option value="">не проверено</option>
+                    <option value="0">0 — принцип не выражен</option>
+                    <option value="1">1 — пропущено условие</option>
+                    <option value="2">2 — принцип и условия</option>
+                </select>
+            </label>
+        </>
+    );
+
+    const conclusionBlock = (
+        <section className="stack">
+            <h4>Мой вывод</h4>
+            {conclusion}
+            {!exp.learnerConclusion && !isCompare && (
+                <div className="stack">
+                    <label className="small" htmlFor={`later-${exp.id}`}>{task.diaryPrompt}</label>
+                    <textarea id={`later-${exp.id}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} />
+                    <div className="row end"><button className="btn primary" disabled={!draft.trim()} onClick={() => void addConclusion()}>Добавить вывод</button></div>
+                </div>
+            )}
+            {rubricBlock}
+        </section>
+    );
+
+    const footer = (
+        <>
+            {chips}
+            <p className="small muted">
+                {blockAlive
+                    ? <>Карточка живёт в конспекте темы «{TOPICS[note?.topicIds[0] ?? primary.id]?.title ?? primary.title}».</>
+                    : <>Блок в заметке удалён — карточка сохранена в истории опытов.</>}
+            </p>
+            <div className="row">
+                <button className="btn primary" onClick={repeat}>Повторить в лаборатории</button>
+                {!isCompare && !task.isTransfer && (
+                    <button className="btn soft" onClick={() => { switchMode('adventure'); launchTask(isMath ? 'beam-speed' : 'rescue'); }}>Новая проверочная задача</button>
+                )}
+                <button className="btn soft" onClick={() => notesPush({ name: 'topic', topicId: primary.id })}>Тема «{primary.title}»</button>
+            </div>
+        </>
+    );
+
+    if (isMath)
+    {
+        const mt = MATH_TASKS[exp.taskId as keyof typeof MATH_TASKS];
+        return (
+            <article className="card exp-card math stack">
+                {header}
+                <section>
+                    <h4>Предположение до запуска</h4>
+                    <p>{predText ? `«${predText}»` : <span className="muted">Прогноз не записан</span>}</p>
+                </section>
+                <MathConditions task={mt} attempt={mathAttempt} />
+                <section className="stack">
+                    <h4>Наблюдение</h4>
+                    <p>{exp.observedSummary}</p>
+                    {mathAttempt && <LinePlot task={mt} k={mathAttempt.k} b={mathAttempt.b} />}
+                </section>
+                {conclusionBlock}
+                {footer}
+            </article>
+        );
+    }
+
+    return <PhysicsFull exp={exp} attempt={attempt} predText={predText} header={header} conclusionBlock={conclusionBlock} footer={footer} isCompare={isCompare} />;
+}
+
+function MathConditions ({ task, attempt }: { task: MathTaskDef; attempt: MathAttempt | undefined })
+{
+    const n = { x: task.names.x, y: task.names.y };
+    return (
+        <section>
+            <h4>Условия</h4>
+            <div className="chips">
+                <span className="chip">{task.names.x === 'x' ? 'y = kx + b' : 'x = v·t + x₀'}</span>
+                {task.targets.map((p, i) => <span key={i} className="chip">звезда ({fmt(p.x)}; {fmt(p.y)})</span>)}
+                <span className="chip">шаг {task.names.k} и {task.names.b}: {fmt(task.kStep)}</span>
+                {task.ghost && <span className="chip">прежний луч: {lineFormula(task.ghost.k, task.ghost.b, n)}</span>}
+                <span className="chip">модель {attempt?.modelVersion ?? 'beam-line@1'}</span>
+            </div>
+        </section>
+    );
+}
+
+function PhysicsFull ({ exp, attempt, predText, header, conclusionBlock, footer, isCompare }: {
+    exp: Experiment;
+    attempt: Attempt | undefined;
+    predText: string | null;
+    header: ReactNode;
+    conclusionBlock: ReactNode;
+    footer: ReactNode;
+    isCompare: boolean;
+})
+{
+    const task = TASKS[exp.taskId as keyof typeof TASKS];
     const c = attempt?.conditions ?? task.conditions;
     const goal = attempt?.goal ?? task.goal;
     const modelKnown = !attempt || attempt.modelVersion === MODEL_VERSION;
-
     return (
         <article className="card exp-card stack">
             {header}
@@ -160,45 +270,13 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
                     ]} />
                 )}
             </section>
-
-            <section className="stack">
-                <h4>Мой вывод</h4>
-                {conclusion}
-                {!exp.learnerConclusion && !isCompare && (
-                    <div className="stack">
-                        <label className="small" htmlFor={`later-${exp.id}`}>{task.diaryPrompt}</label>
-                        <textarea id={`later-${exp.id}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} />
-                        <div className="row end"><button className="btn primary" disabled={!draft.trim()} onClick={() => void addConclusion()}>Добавить вывод</button></div>
-                    </div>
-                )}
-                <div className="criterion"><b>Что ищем в объяснении:</b> {task.rubric}</div>
-                <label className="small row">
-                    Оценка по рубрике (для автора содержания):
-                    <select style={{ width: 'auto' }} value={exp.rubricScore === null ? '' : String(exp.rubricScore)} onChange={e => setScore(e.target.value)}>
-                        <option value="">не проверено</option>
-                        <option value="0">0 — принцип не выражен</option>
-                        <option value="1">1 — пропущено условие</option>
-                        <option value="2">2 — принцип и условия</option>
-                    </select>
-                </label>
-            </section>
-
-            {chips}
-            <p className="small muted">
-                {blockAlive
-                    ? <>Карточка живёт в конспекте темы «{TOPICS[note?.topicIds[0] ?? primary.id]?.title ?? primary.title}».</>
-                    : <>Блок в заметке удалён — карточка сохранена в истории опытов.</>}
-            </p>
-            <div className="row">
-                <button className="btn primary" onClick={repeat}>Повторить в лаборатории</button>
-                {!isCompare && task.id !== 'rescue' && <button className="btn soft" onClick={() => { switchMode('adventure'); openLab('rescue'); void lab.openTask('rescue'); }}>Новая проверочная задача</button>}
-                <button className="btn soft" onClick={() => notesPush({ name: 'topic', topicId: primary.id })}>Тема «{primary.title}»</button>
-            </div>
+            {conclusionBlock}
+            {footer}
         </article>
     );
 }
 
 export function experimentTitle (e: Experiment): string
 {
-    return e.misconceptionModelId ? 'СБОЙ: проверка гипотезы' : TASKS[e.taskId].title;
+    return e.misconceptionModelId ? 'СБОЙ: проверка гипотезы' : taskMeta(e.taskId).title;
 }

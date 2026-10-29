@@ -1,9 +1,9 @@
 import { DBSchema, IDBPDatabase, openDB } from 'idb';
-import type { Attempt, Experiment, LearningEvent, Note, Progress, Settings } from '../shared/model';
+import type { Attempt, Experiment, LearningEvent, MathAttempt, Note, Progress, Settings } from '../shared/model';
 
 export const DB_NAME = 'zhivoy-konspekt';
 /** Версия схемы данных: попадает в экспорт и проверяется при импорте. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface BackupRecord
 {
@@ -18,13 +18,14 @@ interface LivingNotesDB extends DBSchema
 {
     notes: { key: string; value: Note };
     attempts: { key: string; value: Attempt; indexes: { byTask: string; byStarted: number } };
+    mathAttempts: { key: string; value: MathAttempt; indexes: { byTask: string; byStarted: number } };
     experiments: { key: string; value: Experiment; indexes: { byAttempt: string; byTopic: string; byCreated: number } };
     events: { key: string; value: LearningEvent; indexes: { byType: string; byAt: number } };
     kv: { key: string; value: KvValue };
 }
 
-export type DataStore = 'notes' | 'attempts' | 'experiments' | 'events' | 'kv';
-export const DATA_STORES: DataStore[] = ['notes', 'attempts', 'experiments', 'events', 'kv'];
+export type DataStore = 'notes' | 'attempts' | 'mathAttempts' | 'experiments' | 'events' | 'kv';
+export const DATA_STORES: DataStore[] = ['notes', 'attempts', 'mathAttempts', 'experiments', 'events', 'kv'];
 
 let dbPromise: Promise<IDBPDatabase<LivingNotesDB>> | null = null;
 
@@ -50,6 +51,13 @@ export function db (): Promise<IDBPDatabase<LivingNotesDB>>
                     events.createIndex('byType', 'type');
                     events.createIndex('byAt', 'at');
                     database.createObjectStore('kv', { keyPath: 'id' });
+                }
+                // Версия 2: попытки в обсерватории (математика). Старые данные не трогаются.
+                if (oldVersion < 2)
+                {
+                    const math = database.createObjectStore('mathAttempts', { keyPath: 'id' });
+                    math.createIndex('byTask', 'taskId');
+                    math.createIndex('byStarted', 'startedAt');
                 }
             },
             blocked ()

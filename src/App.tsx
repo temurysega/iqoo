@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { goBack, onBeforeModeChange, setState, useApp } from './app/store';
 import { lab } from './lab/controller';
+import { isMathTaskId } from './learning/catalog';
 import { emit, on } from './shared/events';
 import { initNative } from './platform/native';
 import { Stage3D } from './Stage3D';
 import { LabOverlay, LabPanel } from './ui/adventure/LabView';
+import { MathLabOverlay, MathLabPanel } from './ui/adventure/MathLabView';
 import { MapHud } from './ui/adventure/MapHud';
 import { DiaryDrawer } from './ui/DiaryDrawer';
 import { Onboarding } from './ui/Onboarding';
@@ -22,6 +24,8 @@ function App ()
     const toast = useApp(s => s.toast);
     const celebrate = useApp(s => s.celebrate);
     const pendingWalk = useApp(s => s.pendingWalk);
+    const planet = useApp(s => s.planet);
+    const labTaskId = useApp(s => s.labTaskId);
 
     useEffect(() =>
     {
@@ -66,6 +70,8 @@ function App ()
     if (!ready) return <div className="app" aria-busy="true" />;
 
     const inLab = mode === 'adventure' && adventure === 'lab';
+    const mathLab = inLab && isMathTaskId(labTaskId);
+    const scene = inLab ? (mathLab ? 'MathLab' : 'Lab') : (planet === 'light' ? 'MapLight' : 'Map');
 
     return (
         <div className="app">
@@ -75,11 +81,13 @@ function App ()
                 {mode !== null && (
                     <div className={`adventure ${mode !== 'adventure' ? 'hidden' : ''} ${inLab ? 'lab' : ''}`}>
                         <div className="stage-wrap">
-                            <Stage3D scene={inLab ? 'Lab' : 'Map'} active={mode === 'adventure'} />
+                            <Stage3D scene={scene} active={mode === 'adventure'} />
                             {mode === 'adventure' && !inLab && <MapHud />}
-                            {inLab && <LabOverlay />}
+                            {inLab && !mathLab && <LabOverlay />}
+                            {mathLab && <MathLabOverlay />}
                         </div>
-                        {inLab && <LabPanel />}
+                        {inLab && !mathLab && <LabPanel />}
+                        {mathLab && <MathLabPanel />}
                     </div>
                 )}
                 {mode === 'notes' && (
@@ -96,6 +104,17 @@ function App ()
                         <h2>Маяк снова горит!</h2>
                         <p style={{ margin: '8px 0 14px' }}>Три кристалла на месте, на карте появился свет. В атласе наблюдений — твои записи об инерции, силе и массе. А с орбиты пришёл сигнал: кому-то нужна помощь.</p>
                         <p className="small muted" style={{ marginBottom: 14 }}>Сюжет пройден — но это ещё не «тема освоена». Проверь себя на новой задаче.</p>
+                        <button className="btn primary" onClick={() => setState({ celebrate: null })}>Посмотреть на карту</button>
+                    </div>
+                </div>
+            )}
+            {celebrate === 'observatory' && (
+                <div className="celebrate" role="dialog" aria-label="Обсерватория сияет">
+                    <div className="modal">
+                        <div className="beacon violet" aria-hidden="true" />
+                        <h2>Обсерватория сияет!</h2>
+                        <p style={{ margin: '8px 0 14px' }}>Все звёзды-навигаторы горят: ты провёл луч по прямой через каждую из них. В конспекте — твои записи о наклоне k, сдвиге b и параллельных прямых. А с Ледяной планеты пришла запись движения платформы.</p>
+                        <p className="small muted" style={{ marginBottom: 14 }}>Проверь себя: найди скорость по графику — это мост между физикой и математикой.</p>
                         <button className="btn primary" onClick={() => setState({ celebrate: null })}>Посмотреть на карту</button>
                     </div>
                 </div>
