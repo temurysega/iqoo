@@ -30,7 +30,7 @@ import type { AnyTaskId } from '../learning/catalog';
 import type { PlanetId } from '../learning/subjects';
 import { emit, on } from '../shared/events';
 import type { StoryFlags } from '../shared/model';
-import type { World } from './engine';
+import type { Quality, World } from './engine';
 import { createBowl, createCopperRock, createDataCubes, createDataField, createNeuralTree, createRobot, createTower } from './dataModels';
 import { atmosphere, bakeStatic, glowTexture, mat, mesh, noise3, P, reducedMotion, rng } from './kit';
 import type { LabelLayer } from './labels';
@@ -248,7 +248,7 @@ export class MapWorld implements World
     private tmp = new Vector3();
     private tmp2 = new Vector3();
 
-    constructor (private labels: LabelLayer, _renderer: WebGLRenderer, private def: PlanetDef)
+    constructor (private labels: LabelLayer, _renderer: WebGLRenderer, private def: PlanetDef, private quality: Quality = 'full')
     {
         const s = this.scene;
         this.npc = def.id === 'ice' ? createLamplighter() : def.id === 'light' ? createStargazer() : createRobot();
@@ -260,7 +260,7 @@ export class MapWorld implements World
         s.add(new AmbientLight('#8FA8C0', 0.35));
         const sun = new DirectionalLight('#FFE6C4', 2.4);
         sun.position.set(-8, -9, 15);
-        sun.castShadow = true;
+        sun.castShadow = quality === 'full';
         sun.shadow.mapSize.set(1536, 1536);
         const sc = sun.shadow.camera;
         sc.left = -10; sc.right = 10; sc.top = 10; sc.bottom = -10; sc.near = 1; sc.far = 50;
@@ -439,8 +439,11 @@ export class MapWorld implements World
             if (Math.abs(lat) < band) return false;
             return keepOut.every(k => k.angleTo(d) > 0.16);
         };
-        const put = (count: number, band: number, maker: () => Object3D) =>
+        // В простой графике декора вдвое меньше.
+        const share = this.quality === 'simple' ? 0.5 : 1;
+        const put = (total: number, band: number, maker: () => Object3D) =>
         {
+            const count = Math.round(total * share);
             let placed = 0;
             for (let tries = 0; placed < count && tries < count * 20; tries++)
             {
@@ -461,8 +464,9 @@ export class MapWorld implements World
         put(30, 7, rock);
         put(18, 8, () => shards(0.8 + rand() * 0.8));
         // Плотнее в той части планеты, которую видит камера.
-        const near = (count: number, latMin: number, latMax: number, maker: () => Object3D) =>
+        const near = (total: number, latMin: number, latMax: number, maker: () => Object3D) =>
         {
+            const count = Math.round(total * share);
             let placed = 0;
             for (let tries = 0; placed < count && tries < count * 30; tries++)
             {
@@ -485,7 +489,7 @@ export class MapWorld implements World
     /** Снег на Ледяной планете, золотые искры на Планете Света, бирюзовые биты на Планете Данных. */
     private buildParticles (): Points
     {
-        const count = 320;
+        const count = this.quality === 'simple' ? 120 : 320;
         const pos = new Float32Array(count * 3);
         const rand = rng(9);
         for (let i = 0; i < count; i++)

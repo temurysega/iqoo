@@ -15,7 +15,10 @@ export interface World
     tap? (ndc: Vector2): void;
 }
 
-export type WorldFactory = (labels: LabelLayer, renderer: WebGLRenderer) => World;
+/** Качество графики: simple — без теней, плотность пикселей 1×, меньше декора. */
+export type Quality = 'full' | 'simple';
+
+export type WorldFactory = (labels: LabelLayer, renderer: WebGLRenderer, quality: Quality) => World;
 
 /** Проверка WebGL до создания рендерера: без него 3D-мир недоступен, конспект работает. */
 export function webglAvailable (): boolean
@@ -49,15 +52,16 @@ export class Engine
     private h = 1;
     private down: { x: number; y: number; t: number } | null = null;
 
-    constructor (host: HTMLElement, factories: Record<WorldKey, WorldFactory>)
+    constructor (host: HTMLElement, factories: Record<WorldKey, WorldFactory>, readonly quality: Quality = 'full')
     {
         this.factories = factories;
-        this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        const simple = quality === 'simple';
+        this.renderer = new WebGLRenderer({ antialias: !simple, powerPreference: simple ? 'low-power' : 'high-performance' });
+        this.renderer.setPixelRatio(simple ? 1 : Math.min(2, window.devicePixelRatio || 1));
         this.renderer.outputColorSpace = SRGBColorSpace;
         this.renderer.toneMapping = ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.05;
-        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.enabled = !simple;
         this.renderer.shadowMap.type = PCFShadowMap;
         const canvas = this.renderer.domElement;
         canvas.className = 'stage3d-canvas';
@@ -74,7 +78,7 @@ export class Engine
         let w = this.worlds.get(key);
         if (!w)
         {
-            w = this.factories[key](this.labels, this.renderer);
+            w = this.factories[key](this.labels, this.renderer, this.quality);
             w.resize(this.w, this.h);
             this.worlds.set(key, w);
         }
@@ -123,6 +127,8 @@ export class Engine
         canvas.removeEventListener('pointerdown', this.onDown);
         canvas.removeEventListener('pointerup', this.onUp);
         this.renderer.dispose();
+        // Контекст WebGL освобождается сразу: при смене качества создаётся новый.
+        this.renderer.forceContextLoss();
         canvas.remove();
     }
 

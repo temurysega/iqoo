@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useApp } from './app/store';
 import { Engine, webglAvailable, WorldKey } from './three/engine';
 import { LabWorld } from './three/LabWorld';
 import { DATA_PLANET, ICE_PLANET, LIGHT_PLANET, MapWorld } from './three/MapWorld';
@@ -19,23 +20,31 @@ export function Stage3D ({ scene, active }: Props)
     const host = useRef<HTMLDivElement | null>(null);
     const engine = useRef<Engine | null>(null);
     const [supported] = useState(webglAvailable);
+    const quality = useApp(s => s.settings.graphics);
+    // Смена качества пересоздаёт движок: нужно знать текущую сцену и режим сна.
+    const sceneRef = useRef(scene);
+    sceneRef.current = scene;
+    const activeRef = useRef(active);
+    activeRef.current = active;
 
     useLayoutEffect(() =>
     {
         const el = host.current;
         if (!el || !supported) return;
         const e = new Engine(el, {
-            Map: (labels, renderer) => new MapWorld(labels, renderer, ICE_PLANET),
-            MapLight: (labels, renderer) => new MapWorld(labels, renderer, LIGHT_PLANET),
-            MapData: (labels, renderer) => new MapWorld(labels, renderer, DATA_PLANET),
+            Map: (labels, renderer, q) => new MapWorld(labels, renderer, ICE_PLANET, q),
+            MapLight: (labels, renderer, q) => new MapWorld(labels, renderer, LIGHT_PLANET, q),
+            MapData: (labels, renderer, q) => new MapWorld(labels, renderer, DATA_PLANET, q),
             Lab: (labels, renderer) => new LabWorld(labels, renderer),
             MathLab: (labels, renderer) => new MathLabWorld(labels, renderer),
             MLLab: (labels, renderer) => new MLLabWorld(labels, renderer)
-        });
+        }, quality);
         engine.current = e;
         if (import.meta.env.DEV) Object.assign(window, { __engine: e });
         const rect = el.getBoundingClientRect();
         e.resize(rect.width, rect.height);
+        e.show(sceneRef.current);
+        if (!activeRef.current) e.sleep();
         const ro = new ResizeObserver(entries =>
         {
             const r = entries[0]?.contentRect;
@@ -48,7 +57,7 @@ export function Stage3D ({ scene, active }: Props)
             e.destroy();
             engine.current = null;
         };
-    }, [supported]);
+    }, [supported, quality]);
 
     useEffect(() =>
     {

@@ -19,12 +19,14 @@ export interface TopicStatus
     /** Новая задача решена без подсказки / с подсказкой / ещё не решалась. */
     transfer: 'none' | 'with_hint' | 'no_hint';
     needsRecheck: boolean;
+    /** Сколько раз вывод вспомнили при повторении («помню»). */
+    reviews: number;
     lastAt: number | null;
 }
 
 function empty (): TopicStatus
 {
-    return { predictions: 0, experiments: 0, conclusions: 0, skipped: 0, transfer: 'none', needsRecheck: false, lastAt: null };
+    return { predictions: 0, experiments: 0, conclusions: 0, skipped: 0, transfer: 'none', needsRecheck: false, reviews: 0, lastAt: null };
 }
 
 export function deriveStatuses (events: LearningEvent[], experiments: Experiment[]): Record<TopicId, TopicStatus>
@@ -41,6 +43,7 @@ export function deriveStatuses (events: LearningEvent[], experiments: Experiment
             if (e.type === 'experiment_done') s.experiments++;
             if (e.type === 'conclusion_added') s.conclusions++;
             if (e.type === 'conclusion_skipped') s.skipped++;
+            if (e.type === 'review_done' && e.data.result === 'ok') s.reviews++;
             if (e.type === 'transfer_solved')
             {
                 const withHint = e.data.withHint === true;
@@ -77,6 +80,7 @@ export function statusChips (s: TopicStatus): StatusChip[]
     else chips.push({ key: 'concl', label: 'Вывода нет', tone: 'todo' });
     if (s.transfer === 'no_hint') chips.push({ key: 'tr', label: 'Новая задача: без подсказки', tone: 'done' });
     else if (s.transfer === 'with_hint') chips.push({ key: 'tr', label: 'Новая задача: с подсказкой', tone: 'hint' });
+    if (s.reviews > 0) chips.push({ key: 'rev', label: `Повторено: ${s.reviews} из 3`, tone: 'done' });
     if (s.needsRecheck) chips.push({ key: 'recheck', label: 'Нужна повторная проверка', tone: 'warn' });
     return chips;
 }

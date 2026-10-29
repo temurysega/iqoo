@@ -16,7 +16,10 @@ export type NotesRoute =
     | { name: 'graph' }
     | { name: 'diary' }
     | { name: 'mistakes' }
-    | { name: 'data' };
+    | { name: 'data' }
+    | { name: 'review' }
+    | { name: 'exam'; subject: SubjectId }
+    | { name: 'note'; noteId: string };
 
 export interface AppState
 {

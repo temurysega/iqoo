@@ -754,3 +754,36 @@ details.advanced ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 
     .overlay.ml-lab .lab-info .chips { display: none; }
     .overlay.ml-lab .lab-info .goal { font-size: .86rem; }
 }
+
+/* ---------- repeat: review in 1, 3, 7 days ---------- */
+.review-banner { border-left: 4px solid var(--gold); align-items: center; gap: 12px; }
+.review-banner h2 { font-size: 1.1rem; }
+.review-next { margin: -6px 0 0; }
+.review-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.review-row.physics { border-left: 4px solid var(--env); }
+.review-row.math { border-left: 4px solid var(--violet); }
+.review-row.ml { border-left: 4px solid var(--teal); }
+.review-card textarea { min-height: 96px; }
+.review-card textarea[readonly] { background: var(--surface-2); }
+.icon-btn.review-btn { color: var(--gold-ink); }
+.icon-btn.review-btn .badge { background: var(--gold); color: var(--ink); }
+
+/* ---------- exam: mini check before a test ---------- */
+.exam-card.physics, .exam-summary.physics { border-top: 4px solid var(--env); }
+.exam-card.math, .exam-summary.math { border-top: 4px solid var(--violet); }
+.exam-card.ml, .exam-summary.ml { border-top: 4px solid var(--teal); }
+.option.right { border-color: var(--env-ink); background: var(--env-soft); }
+.option.wrong { border-color: var(--terra); background: var(--terra-soft); }
+.option:disabled { cursor: default; opacity: 1; }
+.exam-mistakes { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: .92rem; }
+
+/* ---------- own notes, [[links]] ---------- */
+.tiptap .wikilink { color: var(--env-ink); background: var(--env-soft); border-radius: 4px; padding: 0 2px; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.toolbar .link-insert { width: auto; max-width: 9.5em; min-height: 36px; padding: 4px 6px; font-size: .9rem; }
+.note-title { font-size: 1.5rem; font-weight: 800; border: 1.5px solid transparent; background: transparent; padding: 4px 6px; border-radius: 10px; width: 100%; }
+.note-title:focus { border-color: var(--line); background: var(--surface); outline: none; }
+.kn-node.note { border-style: dashed; border-color: #7A8B95; background: var(--surface-2); min-width: 120px; max-width: 200px; }
+.kn-node.note b { font-size: .9rem; overflow-wrap: anywhere; }
+
+/* ---------- install as app ---------- */
+.install-card.compact { border-left: 4px solid var(--env); }

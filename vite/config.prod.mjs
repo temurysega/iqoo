@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { offlineWorker } from './offline.mjs';
+
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 // Сборка для Android (Capacitor берёт файлы из dist). Ключей сервисов в сборке нет.
 export default defineConfig({
     base: './',
-    plugins: [react()],
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+    plugins: [react(), offlineWorker()],
     logLevel: 'warning',
     build: {
         chunkSizeWarningLimit: 1600,

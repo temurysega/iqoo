@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
         SystemBars: {
             insetsHandling: 'css',
             style: 'LIGHT'
+        },
+        // Напоминания о повторении: свой белый значок и золотой акцент.
+        LocalNotifications: {
+            smallIcon: 'ic_stat_review',
+            iconColor: '#D5AE64'
         }
     }
 };

@@ -4,6 +4,7 @@ import { lab } from './lab/controller';
 import { isMathTaskId, isMlTaskId } from './learning/catalog';
 import { emit, on } from './shared/events';
 import { initNative } from './platform/native';
+import { startReviewSync } from './app/reviewSync';
 import { Stage3D } from './Stage3D';
 import { LabOverlay, LabPanel } from './ui/adventure/LabView';
 import { MathLabOverlay, MathLabPanel } from './ui/adventure/MathLabView';
@@ -47,6 +48,9 @@ function App ()
             window.removeEventListener('keydown', onKey);
         };
     }, []);
+
+    // Напоминания о повторении планируются после загрузки настроек.
+    useEffect(() => (ready ? startReviewSync() : undefined), [ready]);
 
     // Открытие дневника — модальное окно: время опыта на паузе, ввод очищен.
     useEffect(() =>

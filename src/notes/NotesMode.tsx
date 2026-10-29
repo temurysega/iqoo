@@ -1,27 +1,25 @@
 import { useMemo, useRef, useState } from 'react';
-import { launchTask } from '../app/launch';
-import { NotesRoute, notesBack, notesPush, setState, showToast, switchMode, updateSettings, useApp } from '../app/store';
-import { AnyTaskId, PLANET_TASKS, taskMeta } from '../learning/catalog';
+import { NotesRoute, notesPush, setState, showToast, updateSettings, useApp } from '../app/store';
+import { AnyTaskId, taskMeta } from '../learning/catalog';
 import { deriveStatuses, recentMistakes, statusChips } from '../learning/status';
 import { SUBJECT_ORDER, SUBJECTS, SubjectId } from '../learning/subjects';
 import { RELATION_LABEL, RELATIONS, SOURCES, TOPIC_ORDER, TopicId, TOPICS, topicsOf } from '../learning/topics';
 import { copyText, saveJsonFile, saveTextFile } from '../platform/native';
 import type { Audience } from '../shared/model';
-import { experimentForAttempt, listAttempts, listEvents, listExperiments, listMathAttempts, listMlAttempts } from '../storage/repo';
+import { experimentForAttempt, listAttempts, listEvents, listExperiments, listMathAttempts, listMlAttempts, listNotes, lowEndDevice, topicNoteId } from '../storage/repo';
 import { backupCurrent, checkImport, exportAll, getBackup, importAll } from '../storage/transfer';
 import { ExperimentCard } from '../ui/ExperimentCard';
 import { formatDate, useDb } from '../ui/hooks';
 import { NoteEditor } from './Editor';
 import { buildKonspekt, konspektFileName } from './exportKonspekt';
+import { Crumbs, LAB_NAME, startLab, transferOf } from './common';
 import { addPersonalLink, KnowledgeMap, removePersonalLink } from './KnowledgeMap';
+import { ExamPage } from './ExamPage';
+import { InstallCard } from './InstallCard';
+import { Backlinks, FreeNotePage, MyNotes } from './FreeNotePage';
+import { ReviewBanner, ReviewPage } from './ReviewPage';
 
 // Конспект — полноценный способ работать с тем же материалом без сюжета.
-
-function startLab (taskId: AnyTaskId, topicId: TopicId | null)
-{
-    switchMode('adventure', { topicId });
-    launchTask(taskId);
-}
 
 function firstSentence (text: string): string
 {
@@ -29,22 +27,6 @@ function firstSentence (text: string): string
     return /[.!?]$/.test(first) ? first : `${first}.`;
 }
 
-const LAB_NAME: Record<SubjectId, string> = { physics: 'Лаборатория', math: 'Обсерватория', ml: 'Обучающая башня' };
-
-function transferOf (subject: SubjectId): AnyTaskId
-{
-    return PLANET_TASKS[SUBJECTS[subject].planet].transfer;
-}
-
-function Crumbs ({ title }: { title: string })
-{
-    return (
-        <div className="crumbs">
-            <button className="btn soft small" onClick={() => notesBack()} aria-label="Назад">← Назад</button>
-            <span className="muted small">{title}</span>
-        </div>
-    );
-}
 
 export function NotesMode ()
 {
@@ -61,6 +43,9 @@ export function NotesMode ()
                 {route.name === 'diary' && <DiaryPage />}
                 {route.name === 'mistakes' && <MistakesPage />}
                 {route.name === 'data' && <DataPage />}
+                {route.name === 'review' && <ReviewPage />}
+                {route.name === 'exam' && <ExamPage subject={route.subject} />}
+                {route.name === 'note' && <FreeNotePage noteId={route.noteId} />}
             </div>
         </div>
     );
@@ -70,6 +55,8 @@ function routeKey (r: NotesRoute): string
 {
     if (r.name === 'topic') return `topic-${r.topicId}`;
     if (r.name === 'experiment') return `exp-${r.experimentId}`;
+    if (r.name === 'exam') return `exam-${r.subject}`;
+    if (r.name === 'note') return `note-${r.noteId}`;
     return r.name;
 }
 
@@ -154,6 +141,8 @@ function Home ()
                     : 'Темы, карта понятий, твои записи и карточки опытов. Всё, что ты делаешь в приключении, появляется здесь.'}</p>
             </div>
 
+            <ReviewBanner />
+
             <SubjectTabs />
 
             {student && (
@@ -180,6 +169,8 @@ function Home ()
                 </section>
             )}
 
+            <MyNotes />
+
             {last && (
                 <section className="stack">
                     <h2>Последний опыт</h2>
@@ -205,10 +196,14 @@ function Home ()
                 {!student && <TakeKonspekt subject={subject} label="Забрать конспект (.md)" />}
             </section>
 
+            <InstallCard compact />
+
             <section className="home-actions" aria-label="Разделы">
                 <button className="btn soft" onClick={() => notesPush({ name: 'graph' })}>Карта понятий</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'diary' })}>Все опыты</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'mistakes' })}>Последние ошибки</button>
+                <button className="btn soft" onClick={() => notesPush({ name: 'review' })}>Повторение</button>
+                <button className="btn soft" onClick={() => notesPush({ name: 'exam', subject })}>Подготовка к контрольной</button>
                 <button className="btn soft" onClick={() => startLab(transfer, taskMeta(transfer).primaryTopicId)}>Проверить себя: {taskMeta(transfer).title}{transferDone ? ' ✓' : ''}</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'data' })}>Данные и настройки</button>
             </section>
@@ -223,6 +218,7 @@ function TopicPage ({ topicId }: { topicId: TopicId })
     const links = useApp(s => s.progress.personalLinks);
     const audience = useApp(s => s.settings.audience);
     const [linkTarget, setLinkTarget] = useState<TopicId | ''>('');
+    const notes = useDb(listNotes, [], ['notes']);
     const [linkLabel, setLinkLabel] = useState('');
     const rel = RELATIONS.filter(r => r.source === topicId || r.target === topicId);
     const mine = links.filter(l => l.source === topicId || l.target === topicId);
@@ -268,7 +264,7 @@ function TopicPage ({ topicId }: { topicId: TopicId })
             <section className="stack">
                 <h2>Мой конспект</h2>
                 <p className="small muted">Сюда автоматически попадают карточки опытов этой темы. Карточку можно удалить из текста — в истории опытов она останется.</p>
-                <NoteEditor topicId={topicId} />
+                <NoteEditor noteId={topicNoteId(topicId)} topicId={topicId} />
             </section>
 
             <section className="card stack">
@@ -307,6 +303,8 @@ function TopicPage ({ topicId }: { topicId: TopicId })
                     <input type="text" style={{ flex: '2 1 200px' }} placeholder="Почему они связаны (необязательно)" value={linkLabel} maxLength={60} onChange={e => setLinkLabel(e.target.value)} />
                     <button className="btn soft" disabled={!linkTarget} onClick={() => { if (linkTarget) void addPersonalLink(topicId, linkTarget, linkLabel); setLinkTarget(''); setLinkLabel(''); }}>Связать</button>
                 </div>
+                <h4>Ссылаются из заметок</h4>
+                {notes ? <Backlinks title={t.title} selfId={topicNoteId(topicId)} notes={notes} /> : null}
             </section>
         </>
     );
@@ -464,11 +462,15 @@ function DataPage ()
                 <label className="check"><input type="checkbox" checked={settings.reducedMotion} onChange={e => void updateSettings({ reducedMotion: e.target.checked })} />Без декоративного движения</label>
                 <label className="check"><input type="checkbox" checked={settings.inputMode === 'program'} onChange={e => void updateSettings({ inputMode: e.target.checked ? 'program' : 'hold' })} />Управление программой импульсов вместо удержания кнопок</label>
                 <p className="tiny muted">Результат в режиме программы помечается отдельно.</p>
+                <label className="check"><input type="checkbox" checked={settings.graphics === 'simple'} onChange={e => void updateSettings({ graphics: e.target.checked ? 'simple' : 'full' })} />Простая графика для слабых телефонов: без теней, меньше декора</label>
+                <p className="tiny muted">{lowEndDevice() ? 'На этом устройстве простая графика включается сама — её можно выключить.' : 'Включи, если 3D-сцена тормозит или телефон греется. Опыты и расчёты не меняются.'}</p>
             </section>
+
+            <InstallCard />
 
             <section className="card stack small">
                 <h3>О приложении</h3>
-                <p>«Живой конспект» — учебное приключение и связанные заметки. Физика на Ледяной планете (инерция, сила, масса; модель newton-1d@1, шаг 1/120 с, без сопротивления) и математика на Планете Света (линейная функция; модель beam-line@1).</p>
+                <p><b>Версия {__APP_VERSION__}.</b> «Живой конспект» — учебное приключение и связанные заметки. Физика на Ледяной планете (инерция, сила, масса; модель newton-1d@1, шаг 1/120 с, без сопротивления), математика на Планете Света (линейная функция; модель beam-line@1) и машинное обучение на Планете Данных (регрессия, MSE, градиентный спуск; модель ml-regression@1).</p>
                 <p className="muted">Аккаунт, имя и возраст не нужны. Текст заметок не попадает в технические логи. Сторонние лицензии — в docs/SOURCES.md.</p>
             </section>
         </>

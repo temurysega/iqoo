@@ -4,10 +4,13 @@ import App from './App.tsx';
 import { getState, initApp, openLab, setState, switchMode } from './app/store';
 import { lab } from './lab/controller';
 import { mathLab } from './lab/mathController';
+import { initPwa } from './platform/pwa';
 import './styles.css';
 
 // Для ручной проверки QA в режиме разработки: управление попыткой из консоли.
 if (import.meta.env.DEV) Object.assign(window, { __lab: lab, __math: mathLab, __app: { getState, setState, openLab, switchMode } });
+
+initPwa();
 
 void initApp().catch(err =>
 {

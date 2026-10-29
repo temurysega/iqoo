@@ -6,8 +6,11 @@ import { experimentsForTopic, getNote, topicNoteId } from '../storage/repo';
 // «Забрать конспект»: темы с теорией, формулами, блоком для студента,
 // своими заметками и выводами из опытов — в один текстовый файл Markdown.
 
-/** Текст заметки из JSON редактора Tiptap (без карточек опытов — они идут отдельно). */
-export function noteToText (json: unknown): string
+/**
+ * Текст заметки из JSON редактора Tiptap (без карточек опытов — они идут отдельно).
+ * headingShift — на сколько уровней опустить заголовки внутри большого конспекта.
+ */
+export function noteToText (json: unknown, headingShift = 2): string
 {
     const lines: string[] = [];
     const inline = (n: unknown): string =>
@@ -28,7 +31,7 @@ export function noteToText (json: unknown): string
                 (node.content ?? []).forEach(c => block(c));
                 return;
             case 'heading':
-                lines.push(`${'#'.repeat(Math.min(6, (node.attrs?.level ?? 2) + 2))} ${inline(node)}`);
+                lines.push(`${'#'.repeat(Math.min(6, (node.attrs?.level ?? 2) + headingShift))} ${inline(node)}`);
                 return;
             case 'paragraph':
             {

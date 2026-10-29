@@ -13,6 +13,7 @@ import {
     Settings,
     uid
 } from '../shared/model';
+import { extractLinks } from '../notes/links';
 import { DataStore, db, SCHEMA_VERSION } from './db';
 
 /** Глубокая копия JSON-данных (structuredClone есть только с Chrome 98, а WebView бывает старше). */
@@ -50,6 +51,20 @@ function prefersReducedMotion (): boolean
     }
 }
 
+/** Слабое устройство: мало ядер или памяти — тогда по умолчанию включается простая графика. */
+export function lowEndDevice (): boolean
+{
+    try
+    {
+        const nav = navigator as Navigator & { deviceMemory?: number };
+        return (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 3;
+    }
+    catch
+    {
+        return false;
+    }
+}
+
 export function defaultSettings (): Settings
 {
     return {
@@ -59,6 +74,9 @@ export function defaultSettings (): Settings
         soundEnabled: true,
         reducedMotion: prefersReducedMotion(),
         inputMode: 'hold',
+        graphics: lowEndDevice() ? 'simple' : 'full',
+        reminders: false,
+        reminderHour: 17,
         schemaVersion: SCHEMA_VERSION
     };
 }
@@ -286,15 +304,21 @@ export function collectBlockIds (json: unknown): string[]
 }
 
 /** Сохранение редактора. Ревизия растёт; возвращается записанная заметка. */
-export async function saveNoteJson (id: string, topicId: TopicId, editorJson: unknown): Promise<Note>
+export async function saveNoteJson (id: string, topicId: TopicId | null, editorJson: unknown): Promise<Note>
 {
     const d = await db();
     const tx = d.transaction('notes', 'readwrite');
-    const cur = (await tx.store.get(id)) ?? emptyTopicNote(topicId);
+    const cur = (await tx.store.get(id)) ?? (topicId ? emptyTopicNote(topicId) : null);
+    if (!cur)
+    {
+        await tx.done;
+        throw new Error(`note ${id} not found`);
+    }
     const next: Note = {
         ...cur,
         editorJson,
         blockIds: collectBlockIds(editorJson),
+        links: extractLinks(editorJson),
         revision: cur.revision + 1,
         updatedAt: Date.now()
     };
@@ -302,6 +326,44 @@ export async function saveNoteJson (id: string, topicId: TopicId, editorJson: un
     await tx.done;
     notifyChanged('notes');
     return next;
+}
+
+// ---------- свои заметки ----------
+
+/** Своя заметка по любому уроку: id начинается с free-, темы не привязаны. */
+export async function createFreeNote (title: string): Promise<Note>
+{
+    const note: Note = {
+        id: `free-${uid()}`,
+        topicIds: [],
+        title: title.trim().slice(0, 80) || 'Новая заметка',
+        editorJson: { type: 'doc', content: [{ type: 'paragraph' }] },
+        blockIds: [],
+        links: [],
+        revision: 0,
+        updatedAt: Date.now()
+    };
+    await (await db()).put('notes', note);
+    notifyChanged('notes');
+    return note;
+}
+
+export async function renameNote (id: string, title: string): Promise<void>
+{
+    const d = await db();
+    const tx = d.transaction('notes', 'readwrite');
+    const cur = await tx.store.get(id);
+    if (cur) await tx.store.put({ ...cur, title: title.trim().slice(0, 80) || cur.title, revision: cur.revision + 1, updatedAt: Date.now() });
+    await tx.done;
+    notifyChanged('notes');
+}
+
+/** Удаляет только свои заметки; конспекты тем не удаляются. */
+export async function deleteFreeNote (id: string): Promise<void>
+{
+    if (!id.startsWith('free-')) return;
+    await (await db()).delete('notes', id);
+    notifyChanged('notes');
 }
 
 // ---------- опыты ----------

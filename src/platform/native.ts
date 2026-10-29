@@ -51,6 +51,35 @@ export async function saveTextFile (fileName: string, text: string, mime: string
     return 'downloaded';
 }
 
+function toBase64 (bytes: Uint8Array): string
+{
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+}
+
+/** Двоичный файл (архив .zip): на Android — «Поделиться», в браузере — скачивание. */
+export async function saveBinaryFile (fileName: string, bytes: Uint8Array, mime: string, title: string, description: string): Promise<'shared' | 'downloaded'>
+{
+    if (isNative)
+    {
+        // Без encoding Filesystem ждёт данные в base64.
+        const res = await Filesystem.writeFile({ path: fileName, data: toBase64(bytes), directory: Directory.Cache });
+        await Share.share({ title, text: description, files: [res.uri], dialogTitle: 'Сохранить или отправить файл' });
+        return 'shared';
+    }
+    const blob = new Blob([bytes as BlobPart], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return 'downloaded';
+}
+
 /** Копирование в буфер обмена с запасным путём для старых WebView. */
 export async function copyText (text: string): Promise<boolean>
 {

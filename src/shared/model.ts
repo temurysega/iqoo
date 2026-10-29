@@ -92,6 +92,8 @@ export interface Note
     /** JSON редактора Tiptap. */
     editorJson: unknown;
     blockIds: string[];
+    /** Нормализованные названия [[ссылок]] из текста — для обратных ссылок и карты. */
+    links?: string[];
     revision: number;
     updatedAt: number;
 }
@@ -104,7 +106,11 @@ export type LearningEventType =
     | 'transfer_solved'
     | 'hint_used'
     | 'misconception_checked'
-    | 'story';
+    | 'story'
+    /** Повторение через 1, 3 и 7 дней: data.result — ok | partial | forgot. */
+    | 'review_done'
+    /** Вопрос мини-проверки «Подготовка к контрольной»: data.correct. */
+    | 'exam_answered';
 
 export interface LearningEvent
 {
@@ -213,6 +219,11 @@ export interface Settings
     soundEnabled: boolean;
     reducedMotion: boolean;
     inputMode: 'hold' | 'program';
+    /** «Простая графика» для слабых телефонов: без теней, меньше декора, пиксели 1×. */
+    graphics: 'full' | 'simple';
+    /** Напоминания о повторении (уведомления Android) и час, в который они приходят. */
+    reminders: boolean;
+    reminderHour: number;
     schemaVersion: number;
 }
 

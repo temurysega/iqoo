@@ -5,8 +5,9 @@ import { notesPush, showToast, useApp } from '../app/store';
 import { deriveStatuses, TopicStatus } from '../learning/status';
 import { RELATION_LABEL, RELATIONS, TOPIC_ORDER, TopicId, TOPICS } from '../learning/topics';
 import { uid } from '../shared/model';
-import { listEvents, listExperiments, updateProgress } from '../storage/repo';
+import { listEvents, listExperiments, listNotes, updateProgress } from '../storage/repo';
 import { useDb } from '../ui/hooks';
+import { isFreeNoteId, resolveLink } from './links';
 
 // Карта понятий трёх предметов. Связи «связано с» и «полезно вспомнить» задаёт автор
 // содержания; ученик может добавить личную связь, протянув линию между узлами.
@@ -87,7 +88,29 @@ function TopicNode ({ data }: NodeProps<Node<TopicNodeData>>)
     );
 }
 
-const nodeTypes = { topic: TopicNode };
+type NoteNodeData = { title: string; links: number };
+
+/** Своя заметка на карте: пунктирная рамка, связи — ссылки [[…]] из текста. */
+function NoteNode ({ data }: NodeProps<Node<NoteNodeData>>)
+{
+    return (
+        <div className="kn-node note">
+            <Handle type="target" position={Position.Left} />
+            <b>✎ {data.title}</b>
+            <div className="tiny muted">ссылок: {data.links}</div>
+            <Handle type="source" position={Position.Right} />
+        </div>
+    );
+}
+
+const nodeTypes = { topic: TopicNode, note: NoteNode };
+
+function notePosition (i: number, narrow: boolean): { x: number; y: number }
+{
+    return narrow
+        ? { x: (i % 2) * 190, y: 1900 + Math.floor(i / 2) * 140 }
+        : { x: 250 + (i % 5) * 290, y: 1150 + Math.floor(i / 5) * 120 };
+}
 
 export function KnowledgeMap ()
 {
@@ -96,13 +119,49 @@ export function KnowledgeMap ()
     const experiments = useDb(listExperiments, [], ['experiments']);
     const statuses = useMemo(() => deriveStatuses(events ?? [], experiments ?? []), [events, experiments]);
     const narrow = useNarrow();
+    const notes = useDb(listNotes, [], ['notes']);
+    const freeNotes = useMemo(() => (notes ?? []).filter(n => isFreeNoteId(n.id)).sort((a, b) => a.updatedAt - b.updatedAt), [notes]);
 
-    const nodes: Node<TopicNodeData>[] = useMemo(() => TOPIC_ORDER.map(id => ({
-        id,
-        type: 'topic',
-        position: (narrow ? TALL : WIDE)[id],
-        data: { topicId: id, status: statuses[id] }
-    })), [statuses, narrow]);
+    const nodes: Node<TopicNodeData | NoteNodeData>[] = useMemo(() => [
+        ...TOPIC_ORDER.map(id => ({
+            id,
+            type: 'topic',
+            position: (narrow ? TALL : WIDE)[id],
+            data: { topicId: id, status: statuses[id] }
+        })),
+        ...freeNotes.map((n, i) => ({
+            id: n.id,
+            type: 'note',
+            position: notePosition(i, narrow),
+            data: { title: n.title, links: (n.links ?? []).length }
+        }))
+    ], [statuses, narrow, freeNotes]);
+
+    // Ссылки [[…]] из своих заметок и из конспектов тем.
+    const linkEdges: Edge[] = useMemo(() =>
+    {
+        const out: Edge[] = [];
+        for (const n of notes ?? [])
+        {
+            const source = isFreeNoteId(n.id) ? n.id : n.topicIds[0];
+            if (!source) continue;
+            for (const title of n.links ?? [])
+            {
+                const t = resolveLink(title, notes ?? []);
+                const target = t.kind === 'topic' ? t.topicId : t.kind === 'note' ? t.noteId : null;
+                if (!target || target === source) continue;
+                out.push({
+                    id: `w-${source}-${target}`,
+                    source,
+                    target,
+                    style: { stroke: '#7A8B95', strokeWidth: 1.6, strokeDasharray: '2 5' },
+                    markerEnd: { type: MarkerType.ArrowClosed, color: '#7A8B95' },
+                    deletable: false
+                });
+            }
+        }
+        return out;
+    }, [notes]);
 
     const edges: Edge[] = useMemo(() => [
         ...RELATIONS.map(r => ({
@@ -123,12 +182,15 @@ export function KnowledgeMap ()
             style: { stroke: '#D5AE64', strokeWidth: 3, strokeDasharray: '4 4' },
             markerEnd: { type: MarkerType.ArrowClosed, color: '#D5AE64' },
             data: { personal: true }
-        }))
-    ], [links]);
+        })),
+        ...linkEdges
+    ], [links, linkEdges]);
 
     const onConnect = (c: Connection) =>
     {
         if (!c.source || !c.target || c.source === c.target) return;
+        // Личные связи — только между темами; заметки связываются ссылками [[…]] в тексте.
+        if (isFreeNoteId(c.source) || isFreeNoteId(c.target)) return;
         void addPersonalLink(c.source as TopicId, c.target as TopicId, 'моя связь');
     };
 
@@ -141,7 +203,7 @@ export function KnowledgeMap ()
                     edges={edges}
                     nodeTypes={nodeTypes}
                     onConnect={onConnect}
-                    onNodeClick={(_, n) => notesPush({ name: 'topic', topicId: n.id as TopicId })}
+                    onNodeClick={(_, n) => (n.type === 'note' ? notesPush({ name: 'note', noteId: n.id }) : notesPush({ name: 'topic', topicId: n.id as TopicId }))}
                     onEdgeClick={(_, e) =>
                     {
                         if (e.data?.personal && window.confirm('Удалить личную связь?')) void removePersonalLink(e.id);
@@ -153,7 +215,7 @@ export function KnowledgeMap ()
                     proOptions={{ hideAttribution: true }}
                 >
                     <Background gap={24} color="#E4E0D4" />
-                    <Controls showInteractive={false} />
+                    <Controls showInteractive={false} position="top-right" />
                 </ReactFlow>
             </div>
             <div className="legend">
@@ -161,6 +223,7 @@ export function KnowledgeMap ()
                 <span><i style={{ background: 'repeating-linear-gradient(90deg,#4A5A68 0 6px,transparent 6px 11px)' }} />полезно вспомнить</span>
                 <span><i style={{ background: '#D5AE64' }} />моя связь</span>
                 <span><i style={{ background: '#B8862E' }} />мост между предметами</span>
+                <span><i style={{ background: 'repeating-linear-gradient(90deg,#7A8B95 0 2px,transparent 2px 7px)' }} />✎ мои заметки и ссылки [[…]]</span>
                 <span>● кружки: прогноз · опыт · вывод · новая задача</span>
             </div>
             <p className="small muted">Нажми на тему, чтобы открыть её. Чтобы добавить личную связь, протяни линию от правой точки одной темы к другой (или сделай это на странице темы). Автоматической «карты причин ошибок» здесь нет: каждая связь объясняется конкретной попыткой.</p>

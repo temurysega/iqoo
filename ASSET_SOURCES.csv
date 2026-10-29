@@ -14,3 +14,5 @@ model-robot,own,Команда «Живой конспект»,own,2026-10-29,�
 model-tower,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/dataModels.ts#createTower,башня со слоями «нейронов» и сигналами,—
 model-data-decor,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/dataModels.ts,нейронные деревья/кубы данных/медные камни/поле точек/чаша,—
 ml-lab-scene,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/MLLabWorld.ts,доска данных/квадраты ошибок/чаша ошибки MSE(k; b),—
+android-notification-icon,own,Команда «Живой конспект»,own,2026-10-29,—,android/app/src/main/res/drawable/ic_stat_review.xml,векторный значок уведомления,—
+pwa-icons,own,Команда «Живой конспект»,own,2026-10-29,—,tools/make_icons.py#pwa_icons,иконки 192/512 и maskable для установки сайта,—

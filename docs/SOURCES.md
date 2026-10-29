@@ -27,6 +27,8 @@
 | @capacitor/core, @capacitor/android, @capacitor/cli | 8.6.0 | MIT | Android-оболочка |
 | @capacitor/app 8.1.2, @capacitor/filesystem 8.1.5, @capacitor/share 8.0.3 | — | MIT | Кнопка «Назад», пауза в фоне, экспорт файлом |
 | vitest | 4.1.12 | MIT | Тесты (совместим с Vite 6 из шаблона) |
+| @capacitor/local-notifications | 8.3.1 | MIT | Уведомления о повторении на Android |
+| fflate | 0.8.3 | MIT | Архив .zip для выгрузки в Obsidian |
 
 Платные расширения Tiptap, облачные сервисы и Pro-шаблоны не используются.
 

@@ -1,12 +1,18 @@
-import { mergeAttributes, Node } from '@tiptap/core';
+import { Extension, mergeAttributes, Node } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import type { Node as PmNode } from '@tiptap/pm/model';
 import { EditorContent, NodeViewWrapper, ReactNodeViewProps, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { onBeforeModeChange } from '../app/store';
-import { TopicId } from '../learning/topics';
-import { emptyTopicNote, getNote, saveNoteJson, topicNoteId } from '../storage/repo';
+import { notesPush, onBeforeModeChange, showToast } from '../app/store';
+import { SUBJECT_ORDER, SUBJECTS } from '../learning/subjects';
+import { TopicId, TOPICS, topicsOf } from '../learning/topics';
+import { createFreeNote, emptyTopicNote, getNote, listNotes, saveNoteJson } from '../storage/repo';
 import { ExperimentCard } from '../ui/ExperimentCard';
+import { useDb } from '../ui/hooks';
+import { isFreeNoteId, LINK_RE, resolveLink } from './links';
 
 // Заметка хранится как JSON редактора; опыт живёт в отдельной сущности,
 // а в тексте остаётся блок-ссылка с устойчивым blockId.
@@ -58,9 +64,70 @@ export const ExperimentCardNode = Node.create({
     }
 });
 
-export function NoteEditor ({ topicId }: { topicId: TopicId })
+/** Переход по ссылке [[…]]: тема, своя заметка или новая заметка с таким названием. */
+export async function openWikiLink (title: string): Promise<void>
 {
-    const noteId = topicNoteId(topicId);
+    const target = resolveLink(title, await listNotes());
+    if (target.kind === 'topic') notesPush({ name: 'topic', topicId: target.topicId });
+    else if (target.kind === 'note') notesPush({ name: 'note', noteId: target.noteId });
+    else
+    {
+        const note = await createFreeNote(target.title);
+        showToast(`Создана заметка «${note.title}»`);
+        notesPush({ name: 'note', noteId: note.id });
+    }
+}
+
+const wikiKey = new PluginKey<DecorationSet>('wikiLinks');
+
+function linkDecorations (doc: PmNode): DecorationSet
+{
+    const decos: Decoration[] = [];
+    doc.descendants((node, pos) =>
+    {
+        if (!node.isText || !node.text) return;
+        for (const m of node.text.matchAll(LINK_RE))
+        {
+            const from = pos + (m.index ?? 0);
+            decos.push(Decoration.inline(from, from + m[0].length, { class: 'wikilink', title: `Открыть «${m[1].trim()}»` }, { title: m[1] }));
+        }
+    });
+    return DecorationSet.create(doc, decos);
+}
+
+/** Подсветка [[ссылок]] и переход по нажатию. Текст документа не меняется. */
+const WikiLinks = Extension.create({
+    name: 'wikiLinks',
+    addProseMirrorPlugins ()
+    {
+        return [new Plugin<DecorationSet>({
+            key: wikiKey,
+            state: {
+                init: (_, state) => linkDecorations(state.doc),
+                apply: (tr, old) => (tr.docChanged ? linkDecorations(tr.doc) : old)
+            },
+            props: {
+                decorations: state => wikiKey.getState(state),
+                handleClick: (view, pos) =>
+                {
+                    const set = wikiKey.getState(view.state);
+                    // Нажатие на края ссылки оставляет курсор: так её можно дописать.
+                    const hit = set?.find(pos, pos).find(d => d.from < pos && pos < d.to);
+                    if (!hit) return false;
+                    void openWikiLink((hit.spec as { title: string }).title);
+                    return true;
+                }
+            }
+        })];
+    }
+});
+
+/**
+ * Редактор заметки: конспект темы (topicId) или своя заметка (topicId = null).
+ * Сохранение — через 500 мс после ввода и сразу при смене режима или уходе в фон.
+ */
+export function NoteEditor ({ noteId, topicId }: { noteId: string; topicId: TopicId | null })
+{
     const [initial, setInitial] = useState<{ id: string; json: unknown } | null>(null);
 
     useEffect(() =>
@@ -68,7 +135,8 @@ export function NoteEditor ({ topicId }: { topicId: TopicId })
         let alive = true;
         void getNote(noteId).then(n =>
         {
-            if (alive) setInitial({ id: noteId, json: n?.editorJson ?? emptyTopicNote(topicId).editorJson });
+            const empty = topicId ? emptyTopicNote(topicId).editorJson : { type: 'doc', content: [{ type: 'paragraph' }] };
+            if (alive) setInitial({ id: noteId, json: n?.editorJson ?? empty });
         });
         return () => { alive = false; };
     }, [noteId, topicId]);
@@ -79,11 +147,12 @@ export function NoteEditor ({ topicId }: { topicId: TopicId })
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error';
 
-function EditorInner ({ noteId, topicId, initial }: { noteId: string; topicId: TopicId; initial: unknown })
+function EditorInner ({ noteId, topicId, initial }: { noteId: string; topicId: TopicId | null; initial: unknown })
 {
     const [status, setStatus] = useState<SaveState>('saved');
     const pending = useRef<unknown>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const notes = useDb(listNotes, [], ['notes']);
 
     const flush = useCallback(async () =>
     {
@@ -111,11 +180,14 @@ function EditorInner ({ noteId, topicId, initial }: { noteId: string; topicId: T
     const editor = useEditor({
         extensions: [
             StarterKit.configure({ heading: { levels: [2, 3] }, link: false, code: false, codeBlock: false }),
-            Placeholder.configure({ placeholder: 'Запиши своими словами: что ты заметил, какое правило, где можно ошибиться…' }),
-            ExperimentCardNode
+            Placeholder.configure({ placeholder: topicId
+                ? 'Запиши своими словами: что ты заметил, какое правило, где можно ошибиться… Ссылка на тему или заметку — [[Название]].'
+                : 'Конспект урока, задача, вопрос к учителю… Свяжи с темой: [[Инерция]] или со своей заметкой: [[Название]].' }),
+            ExperimentCardNode,
+            WikiLinks
         ],
         content: initial as object,
-        editorProps: { attributes: { 'aria-label': 'Мой конспект', class: 'tiptap' } },
+        editorProps: { attributes: { 'aria-label': topicId ? 'Мой конспект' : 'Моя заметка', class: 'tiptap' } },
         onUpdate: ({ editor: ed }) =>
         {
             pending.current = ed.getJSON();
@@ -156,7 +228,15 @@ function EditorInner ({ noteId, topicId, initial }: { noteId: string; topicId: T
         };
     }, [flush]);
 
+    // [[ на телефонной клавиатуре набирать неудобно: ссылку можно вставить из списка.
+    const insertLink = (title: string) =>
+    {
+        if (!title) return;
+        editor?.chain().focus().insertContent(`[[${title}]] `).run();
+    };
+
     const label: Record<SaveState, string> = { saved: 'Сохранено', pending: 'Изменения…', saving: 'Сохраняю…', error: 'Не сохранено — повторю' };
+    const myNotes = (notes ?? []).filter(n => isFreeNoteId(n.id) && n.id !== noteId).sort((a, b) => a.title.localeCompare(b.title, 'ru'));
 
     return (
         <div className="editor">
@@ -166,6 +246,19 @@ function EditorInner ({ noteId, topicId, initial }: { noteId: string; topicId: T
                 <button aria-pressed={active.italic} aria-label="Курсив" onClick={() => editor?.chain().focus().toggleItalic().run()}><i>К</i></button>
                 <button aria-pressed={active.bullet} aria-label="Маркированный список" onClick={() => editor?.chain().focus().toggleBulletList().run()}>•</button>
                 <button aria-pressed={active.ordered} aria-label="Нумерованный список" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>1.</button>
+                <select className="link-insert" aria-label="Вставить ссылку [[…]]" value="" onChange={e => insertLink(e.target.value)}>
+                    <option value="">[[ ссылка</option>
+                    {SUBJECT_ORDER.map(sub => (
+                        <optgroup key={sub} label={SUBJECTS[sub].title}>
+                            {topicsOf(sub).map(id => <option key={id} value={TOPICS[id].title}>{TOPICS[id].title}</option>)}
+                        </optgroup>
+                    ))}
+                    {myNotes.length > 0 && (
+                        <optgroup label="Мои заметки">
+                            {myNotes.map(n => <option key={n.id} value={n.title}>{n.title}</option>)}
+                        </optgroup>
+                    )}
+                </select>
                 <span className="save-state" role="status">{label[status]}</span>
             </div>
             <EditorContent editor={editor} />

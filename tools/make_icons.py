@@ -72,6 +72,23 @@ def splash(w: int, h: int) -> Image.Image:
     return img.convert('RGB')
 
 
+def maskable(px: int) -> Image.Image:
+    # Полный квадрат без прозрачности: система сама обрежет его по своей форме.
+    size = px * SS
+    img = Image.new('RGBA', (size, size), INK)
+    d = ImageDraw.Draw(img)
+    draw_mark(d, size / 2, size / 2, size / 108 * 0.95)
+    return img.resize((px, px), Image.LANCZOS)
+
+
+def pwa_icons() -> None:
+    folder = os.path.join('public', 'icons')
+    os.makedirs(folder, exist_ok=True)
+    legacy(192, False).save(os.path.join(folder, 'icon-192.png'))
+    legacy(512, False).save(os.path.join(folder, 'icon-512.png'))
+    maskable(512).save(os.path.join(folder, 'icon-maskable-512.png'))
+
+
 def main() -> None:
     if not os.path.isdir(RES):
         sys.exit('Нет android/app/src/main/res: сначала выполните npx cap add android')
@@ -90,6 +107,7 @@ def main() -> None:
         f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#243443</color>\n</resources>\n')
     # Иконка для веб-версии.
     legacy(64, False).save(os.path.join('public', 'favicon.png'))
+    pwa_icons()
     print('icons ok')
 
 
