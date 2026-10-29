@@ -758,7 +758,6 @@ details.advanced ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 
 /* ---------- repeat: review in 1, 3, 7 days ---------- */
 .review-banner { border-left: 4px solid var(--gold); align-items: center; gap: 12px; }
 .review-banner h2 { font-size: 1.1rem; }
-.review-next { margin: -6px 0 0; }
 .review-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .review-row.physics { border-left: 4px solid var(--env); }
 .review-row.math { border-left: 4px solid var(--violet); }

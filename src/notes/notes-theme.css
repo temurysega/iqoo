@@ -235,9 +235,32 @@
 .notes .review-row { position: relative; padding: 18px 24px; }
 .notes .review-row:has(.btn)::after { display: none; }
 .notes .review-banner { padding: 20px 24px; }
-.notes .graph-wrap { border: 0; border-radius: var(--radius); }
-.notes .kn-node { border-width: 1.5px; border-radius: 14px; box-shadow: none; }
-.notes .kn-node b { font-weight: 500; }
+/* Карта понятий: темы предмета по порядку изучения, связи — дуги справа. */
+.notes .graph-wrap { border: 0; border-radius: var(--radius); background: var(--surface); }
+.notes .graph-wrap .react-flow__pane { cursor: default; }
+.notes .kn-node,
+.notes .kn-node.math, .notes .kn-node.ml {
+    display: flex; align-items: center; gap: 12px;
+    min-width: 0; min-height: 60px; padding: 12px 16px;
+    background: var(--surface-2); border: 0; border-radius: 14px; box-shadow: none;
+    text-align: left; cursor: pointer;
+    transition: opacity var(--t), background var(--t);
+}
+.notes .kn-node:hover { background: var(--hover); }
+.notes .kn-node.dim { opacity: .3; }
+.notes .kn-node b { flex: 1; display: block; font-size: .98rem; font-weight: 500; }
+.notes .kn-num {
+    width: 26px; height: 26px; flex: none; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #FFFFFF; box-shadow: inset 0 0 0 1.5px var(--line);
+    font-size: .85rem; font-weight: 500; color: var(--ink);
+}
+.notes .kn-node .kn-dots { margin: 0; gap: 4px; }
+.notes .kn-node .kn-dots span { width: 8px; height: 8px; border: 1.5px solid #C5CBD3; }
+.notes .kn-node .kn-dots span.on { background: var(--accent); border-color: var(--accent); }
+.notes .kn-node .kn-dots span.hint { background: var(--accent-soft); border-color: var(--accent); }
+.notes .kn-node .react-flow__handle { width: 8px; height: 8px; min-width: 0; min-height: 0; background: #FFFFFF; border: 1.5px solid var(--ink-3); }
+.notes .map-caption { min-height: 2.8em; color: var(--ink-2); }
 .notes .legend { color: var(--ink-3); }
 
 /* ---------- телефон ---------- */
@@ -267,3 +290,4 @@
 .app.mode-notes .icon-btn { border: 0; background: #F5F7FA; }
 .app.mode-notes .badge { background: #F0B419; color: #FFFFFF; }
 .app.mode-notes .brand { font-weight: 600; }
+.notes .kn-spacer { width: 1px; height: 1px; }

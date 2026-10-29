@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
-import { NotesRoute, notesPush, setState, showToast, updateSettings, useApp } from '../app/store';
+import { NotesRoute, notesPush, showToast, updateSettings, useApp } from '../app/store';
 import { AnyTaskId, taskMeta } from '../learning/catalog';
 import { deriveStatuses, recentMistakes, statusChips } from '../learning/status';
-import { SUBJECT_ORDER, SUBJECTS, SubjectId } from '../learning/subjects';
+import { SUBJECTS, SubjectId } from '../learning/subjects';
 import { RELATION_LABEL, RELATIONS, SOURCES, TOPIC_ORDER, TopicId, TOPICS, topicsOf } from '../learning/topics';
 import { copyText, saveJsonFile, saveTextFile } from '../platform/native';
 import type { Audience } from '../shared/model';
@@ -12,7 +12,7 @@ import { ExperimentCard } from '../ui/ExperimentCard';
 import { formatDate, useDb } from '../ui/hooks';
 import { NoteEditor } from './Editor';
 import { buildKonspekt, konspektFileName } from './exportKonspekt';
-import { Crumbs, LAB_NAME, startLab, transferOf } from './common';
+import { Crumbs, LAB_NAME, startLab, SubjectTabs, transferOf } from './common';
 import { addPersonalLink, KnowledgeMap, removePersonalLink } from './KnowledgeMap';
 import { ExamPage } from './ExamPage';
 import { InstallCard } from './InstallCard';
@@ -67,25 +67,8 @@ function useStatuses ()
     return { statuses: useMemo(() => deriveStatuses(events ?? [], experiments ?? []), [events, experiments]), experiments };
 }
 
-function SubjectTabs ()
-{
-    const subject = useApp(s => s.subject);
-    return (
-        <div className="subject-switch">
-            <div className="subject-tabs" role="tablist" aria-label="Предмет">
-                {SUBJECT_ORDER.map(id => (
-                    <button key={id} role="tab" aria-selected={subject === id} className={`subject-tab ${id}`} onClick={() => setState({ subject: id })}>
-                        {SUBJECTS[id].title}
-                    </button>
-                ))}
-            </div>
-            <p className="subject-caption">{SUBJECTS[subject].tagline}</p>
-        </div>
-    );
-}
-
 /** «Забрать конспект»: файл Markdown (на Android — «Поделиться») или копия в буфер. */
-function TakeKonspekt ({ subject, topicId, label }: { subject: SubjectId; topicId?: TopicId; label: string })
+function TakeKonspekt ({ subject, topicId, label, copy: withCopy = true }: { subject: SubjectId; topicId?: TopicId; label: string; copy?: boolean })
 {
     const audience = useApp(s => s.settings.audience);
     const [busy, setBusy] = useState(false);
@@ -117,31 +100,22 @@ function TakeKonspekt ({ subject, topicId, label }: { subject: SubjectId; topicI
     return (
         <div className="row">
             <button className="btn primary" disabled={busy} onClick={() => void save()}>{label}</button>
-            <button className="link-more" disabled={busy} onClick={() => void copy()}>Скопировать текст</button>
+            {withCopy && <button className="link-more" disabled={busy} onClick={() => void copy()}>Скопировать текст</button>}
         </div>
     );
 }
 
 function Home ()
 {
-    const { statuses, experiments } = useStatuses();
-    const last = experiments?.[0];
+    const { statuses } = useStatuses();
     const subject = useApp(s => s.subject);
     const audience = useApp(s => s.settings.audience);
-    const flags = useApp(s => s.progress.storyFlags);
     const student = audience === 'student';
-    const transfer = transferOf(subject);
-    const transferDone = subject === 'physics' ? flags.rescueDocked : subject === 'math' ? flags.bridgeDone : flags.forecastDone;
     const ids = topicsOf(subject);
 
     return (
         <>
-            <div className="stack" style={{ gap: 4 }}>
-                <h1>{student ? 'Быстрый конспект' : 'Конспект'}</h1>
-                <p className="lead">{student
-                    ? 'Главное по темам за минуту: формулы, определения и строгий блок для старшеклассника и студента. Конспект можно забрать файлом.'
-                    : 'Темы, карта понятий, твои записи и карточки опытов. Всё, что ты делаешь в приключении, появляется здесь.'}</p>
-            </div>
+            <h1>{student ? 'Быстрый конспект' : 'Конспект'}</h1>
 
             <ReviewBanner />
 
@@ -170,13 +144,6 @@ function Home ()
 
             <MyNotes />
 
-            {last && (
-                <section className="stack">
-                    <h2>Последний опыт</h2>
-                    <ExperimentCard experimentId={last.id} variant="compact" context="notes" />
-                </section>
-            )}
-
             <section className="stack">
                 <h2>Темы: {SUBJECTS[subject].title.toLowerCase()}</h2>
                 <div className="topic-grid">
@@ -197,13 +164,11 @@ function Home ()
 
             <InstallCard compact />
 
+            {/* Три раздела. Повторение открывается из плашки и значка в верхней панели,
+                ошибки — из итогов проверки и настроек, все опыты — из дневника. */}
             <section className="home-actions" aria-label="Разделы">
                 <button className="btn soft" onClick={() => notesPush({ name: 'graph' })}>Карта понятий</button>
-                <button className="btn soft" onClick={() => notesPush({ name: 'diary' })}>Все опыты</button>
-                <button className="btn soft" onClick={() => notesPush({ name: 'mistakes' })}>Последние ошибки</button>
-                <button className="btn soft" onClick={() => notesPush({ name: 'review' })}>Повторение</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'exam', subject })}>Подготовка к контрольной</button>
-                <button className="btn soft" onClick={() => startLab(transfer, taskMeta(transfer).primaryTopicId)}>Проверить себя: {taskMeta(transfer).title}{transferDone ? ' ✓' : ''}</button>
                 <button className="btn soft" onClick={() => notesPush({ name: 'data' })}>Данные и настройки</button>
             </section>
         </>
@@ -463,6 +428,15 @@ function DataPage ()
                 <p className="tiny muted">Результат в режиме программы помечается отдельно.</p>
                 <label className="check"><input type="checkbox" checked={settings.graphics === 'simple'} onChange={e => void updateSettings({ graphics: e.target.checked ? 'simple' : 'full' })} />Простая графика для слабых телефонов: без теней, меньше декора</label>
                 <p className="tiny muted">{lowEndDevice() ? 'На этом устройстве простая графика включается сама — её можно выключить.' : 'Включи, если 3D-сцена тормозит или телефон греется. Опыты и расчёты не меняются.'}</p>
+            </section>
+
+            <section className="card stack">
+                <h3>Повторение и проверка</h3>
+                <p className="small muted">Напоминания о повторении через 1, 3 и 7 дней, список повторений и последние ошибки в опытах.</p>
+                <div className="row">
+                    <button className="link-more" onClick={() => notesPush({ name: 'review' })}>Повторение и напоминания</button>
+                    <button className="link-more" onClick={() => notesPush({ name: 'mistakes' })}>Последние ошибки</button>
+                </div>
             </section>
 
             <InstallCard />

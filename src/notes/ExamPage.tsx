@@ -82,6 +82,7 @@ export function ExamPage ({ subject }: { subject: SubjectId })
                     <div className="row">
                         <button className="btn gold" onClick={() => startLab(transfer.id, transfer.primaryTopicId)}>Новая задача: {transfer.title}</button>
                         <button className="btn soft" onClick={restart}>Пройти ещё раз</button>
+                        <button className="link-more" onClick={() => notesPush({ name: 'mistakes' })}>Все мои ошибки</button>
                     </div>
                 </section>
             </>

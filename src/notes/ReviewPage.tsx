@@ -19,15 +19,8 @@ export function ReviewBanner ()
 {
     const items = useReviews();
     if (!items || items.length === 0) return null;
-    const now = Date.now();
-    const due = items.filter(i => isDue(i, now));
-    const next = items.find(i => i.dueAt !== null && !isDue(i, now));
-    if (due.length === 0)
-    {
-        return next?.dueAt
-            ? <p className="small muted review-next">Следующее повторение — {dueLabel(next.dueAt, now)}: «{taskMeta(next.taskId).title}».</p>
-            : null;
-    }
+    const due = items.filter(i => isDue(i, Date.now()));
+    if (due.length === 0) return null;
     return (
         <section className="card review-banner row between">
             <div>

@@ -1,7 +1,7 @@
 import { launchTask } from '../app/launch';
-import { notesBack, switchMode } from '../app/store';
+import { notesBack, setState, switchMode, useApp } from '../app/store';
 import { AnyTaskId, PLANET_TASKS } from '../learning/catalog';
-import { SUBJECTS, SubjectId } from '../learning/subjects';
+import { SUBJECT_ORDER, SUBJECTS, SubjectId } from '../learning/subjects';
 import type { TopicId } from '../learning/topics';
 
 // Общие части страниц конспекта.
@@ -17,6 +17,24 @@ export function startLab (taskId: AnyTaskId, topicId: TopicId | null): void
 export function transferOf (subject: SubjectId): AnyTaskId
 {
     return PLANET_TASKS[SUBJECTS[subject].planet].transfer;
+}
+
+/** Выбор предмета: на главной конспекта и на карте понятий. */
+export function SubjectTabs ()
+{
+    const subject = useApp(s => s.subject);
+    return (
+        <div className="subject-switch">
+            <div className="subject-tabs" role="tablist" aria-label="Предмет">
+                {SUBJECT_ORDER.map(id => (
+                    <button key={id} role="tab" aria-selected={subject === id} className={`subject-tab ${id}`} onClick={() => setState({ subject: id })}>
+                        {SUBJECTS[id].title}
+                    </button>
+                ))}
+            </div>
+            <p className="subject-caption">{SUBJECTS[subject].tagline}</p>
+        </div>
+    );
 }
 
 export function Crumbs ({ title }: { title: string })
