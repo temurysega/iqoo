@@ -1,0 +1,269 @@
+/*
+ * Окно конспекта: светлый технологичный стиль. Холодный серый фон, белые панели
+ * без рамок и теней, спокойная типографика без «жирноты», один тёплый акцент —
+ * только для выбранного пункта. Списки — строки с тонкими разделителями и шевроном.
+ */
+
+.notes {
+    --bg: #F5F7FA;
+    --surface: #FFFFFF;
+    --surface-2: #F5F7FA;
+    --ink: #242933;
+    --ink-2: #575C66;
+    --ink-3: #8A9099;
+    --line: #E8EBF0;
+    --radius: 24px;
+    --accent: #F0B419;
+    --accent-ink: #7A5A00;
+    --accent-soft: #FDF3D8;
+    --hover: #EEF1F5;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+}
+.notes .notes-inner { max-width: 960px; padding: 32px 20px calc(56px + var(--safe-bottom)); gap: 20px; }
+
+/* ---------- типографика ---------- */
+
+.notes h1 { font-size: 2.3rem; font-weight: 500; letter-spacing: -0.015em; line-height: 1.15; }
+.notes h2 { font-size: 1.3rem; font-weight: 500; letter-spacing: -0.005em; }
+.notes h3 { font-size: 1.06rem; font-weight: 500; }
+.notes h4 { font-size: .92rem; font-weight: 500; color: var(--ink-2); }
+.notes b, .notes strong { font-weight: 500; }
+.notes .muted { color: var(--ink-2); }
+.notes .tiny { color: var(--ink-3); }
+.notes .lead { font-size: 1.05rem; color: var(--ink-2); max-width: 42em; }
+
+/* ---------- панели ---------- */
+
+.notes .card,
+.notes .card.raised,
+.notes .card.quick.physics, .notes .card.quick.math, .notes .card.quick.ml,
+.notes .exp-card.math, .notes .exp-card.ml,
+.notes .review-row.physics, .notes .review-row.math, .notes .review-row.ml,
+.notes .exam-card.physics, .notes .exam-card.math, .notes .exam-card.ml,
+.notes .exam-summary.physics, .notes .exam-summary.math, .notes .exam-summary.ml,
+.notes .install-card.compact,
+.notes .review-banner {
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: none;
+    background: var(--surface);
+}
+.notes .card { padding: 24px; }
+.notes .empty { border: 0; background: var(--surface); border-radius: var(--radius); padding: 28px 24px; color: var(--ink-2); }
+.notes .criterion { border: 0; background: var(--surface-2); border-radius: 14px; padding: 12px 16px; }
+.notes .hint-box { border: 0; background: var(--surface-2); border-radius: 14px; padding: 12px 16px; }
+.notes .hint-box b { color: var(--ink); }
+.notes .miss-box { background: #FBEDE7; }
+.notes .exp-card blockquote, .notes blockquote { border: 0; border-left: 2px solid var(--accent); background: transparent; border-radius: 0; padding: 2px 0 2px 14px; margin: 0; }
+
+/* ---------- кнопки и ссылки ---------- */
+
+.notes .btn { border: 0; border-radius: 12px; font-weight: 500; min-height: 46px; padding: 10px 20px; }
+.notes .btn.primary { background: var(--ink); color: #FFFFFF; }
+.notes .btn.primary:hover:not(:disabled) { background: #363C48; }
+.notes .btn.soft { background: var(--hover); color: var(--ink); }
+.notes .btn.soft:hover:not(:disabled) { background: #E4E8EE; }
+.notes .btn.gold { background: var(--accent); color: #FFFFFF; }
+.notes .btn.gold:hover:not(:disabled) { background: #E2A80F; }
+.notes .btn.ghost { background: transparent; color: var(--ink-2); }
+.notes .btn.ghost:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+.notes .btn.small { min-height: 38px; padding: 6px 14px; border-radius: 10px; font-size: .9rem; }
+.notes .btn.cross { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* Ссылка со стрелкой в кружке — для второстепенных действий. */
+.notes .link-more {
+    display: inline-flex; align-items: center; gap: 10px;
+    min-height: 44px; padding: 4px 0; border: 0; background: transparent;
+    font: inherit; font-weight: 500; color: var(--ink); cursor: pointer;
+}
+.notes .link-more::after {
+    content: ""; width: 24px; height: 24px; flex: none; border-radius: 50%;
+    border: 1.5px solid currentColor;
+    background: center / 10px 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 1.5L7 5L3.5 8.5' fill='none' stroke='%23242933' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    transition: transform var(--t);
+}
+.notes .link-more:hover::after { transform: translateX(3px); }
+.notes .link-more:disabled { opacity: .45; cursor: default; }
+
+/* «Назад»: стрелка в кружке слева. */
+.notes .crumbs { gap: 14px; }
+.notes .crumbs .muted { color: var(--ink-3); font-size: .9rem; }
+.notes .back-link {
+    display: inline-flex; align-items: center; gap: 10px;
+    min-height: 44px; padding: 4px 2px; border: 0; background: transparent;
+    font: inherit; font-weight: 500; color: var(--ink); cursor: pointer;
+}
+.notes .back-link::before {
+    content: ""; width: 26px; height: 26px; flex: none; border-radius: 50%;
+    border: 1.5px solid currentColor;
+    background: center / 10px 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M6.5 1.5L3 5L6.5 8.5' fill='none' stroke='%23242933' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- выбор предмета ---------- */
+
+.notes .subject-switch { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 8px; justify-items: center; }
+.notes .subject-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.notes .subject-tab,
+.notes .subject-tab.physics[aria-selected="true"], .notes .subject-tab.math[aria-selected="true"], .notes .subject-tab.ml[aria-selected="true"] {
+    display: inline-flex; align-items: center;
+    min-height: 46px; padding: 8px 20px;
+    border: 0; border-radius: 12px; background: transparent;
+    color: var(--ink-2); font-weight: 400; font-size: 1.02rem;
+    transition: background var(--t), color var(--t);
+}
+.notes .subject-tab:hover { color: var(--ink); background: var(--surface-2); }
+.notes .subject-tab[aria-selected="true"],
+.notes .subject-tab.physics[aria-selected="true"], .notes .subject-tab.math[aria-selected="true"], .notes .subject-tab.ml[aria-selected="true"] {
+    background: var(--accent); color: #FFFFFF;
+}
+.notes .subject-caption { color: var(--ink-3); font-size: .9rem; text-align: center; }
+
+/* ---------- списки: строки с разделителями и шевроном ---------- */
+
+.notes .quick-list { gap: 0; }
+.notes .quick-list li + li { border-top: 1px solid var(--line); }
+.notes .quick-item {
+    position: relative; display: grid; grid-template-columns: 1fr; gap: 4px;
+    padding: 16px 40px 16px 2px; border: 0; border-radius: 0; background: transparent;
+}
+.notes .quick-item .small { grid-column: auto; }
+.notes .quick-item b { font-size: 1.04rem; }
+.notes .qi-main { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.notes .quick-item::after,
+.notes .home-actions .btn::after,
+.notes .review-row::after {
+    content: ""; position: absolute; right: 16px; top: 50%;
+    width: 8px; height: 8px;
+    border-top: 1.5px solid var(--ink-3); border-right: 1.5px solid var(--ink-3);
+    transform: translateY(-50%) rotate(45deg);
+    transition: right var(--t);
+}
+.notes .quick-item:hover::after, .notes .home-actions .btn:hover::after { right: 12px; border-color: var(--ink); }
+.notes .quick-item:hover b { color: #000000; }
+
+.notes .formula { background: none; border: 0; padding: 0; border-radius: 0; color: var(--ink-2); font-size: 1rem; }
+
+/* Разделы конспекта: одна белая панель со строками. */
+.notes .home-actions { background: var(--surface); border-radius: var(--radius); padding: 8px; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.notes .home-actions .btn {
+    position: relative; justify-content: flex-start; text-align: left;
+    min-height: 56px; padding: 12px 44px 12px 16px; border-radius: 16px;
+    background: transparent; color: var(--ink); font-weight: 400;
+}
+.notes .home-actions .btn:hover { background: var(--surface-2); }
+
+/* ---------- темы ---------- */
+
+.notes .topic-grid { gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.notes .topic-tile,
+.notes .topic-tile.physics, .notes .topic-tile.math, .notes .topic-tile.ml {
+    border: 0; border-radius: 22px; padding: 22px; gap: 10px; min-height: 150px;
+    background: var(--surface);
+    transition: transform var(--t), box-shadow var(--t);
+}
+.notes .topic-tile:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(36, 41, 51, .07); }
+.notes .topic-tile h3 { display: grid; gap: 2px; justify-items: start; }
+.notes .topic-tile h3 .formula { font-size: .95rem; font-weight: 400; }
+
+/* Статусы — тихие подписи с точкой, без «плашек». */
+.notes .chips { gap: 6px 14px; }
+.notes .chip,
+.notes .chip.done, .notes .chip.hint, .notes .chip.warn, .notes .chip.todo,
+.notes .chip.subject-chip.physics, .notes .chip.subject-chip.math, .notes .chip.subject-chip.ml {
+    background: transparent; border: 0; padding: 0; border-radius: 0;
+    font-size: .82rem; font-weight: 400; color: var(--ink-3); gap: 7px;
+}
+.notes .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #CDD2DA; flex: none; }
+.notes .chip.done { color: var(--ink); }
+.notes .chip.done::before { background: var(--accent); }
+.notes .chip.hint { color: var(--accent-ink); }
+.notes .chip.hint::before { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.notes .chip.warn { color: var(--terra-ink); }
+.notes .chip.warn::before { background: var(--terra); }
+.notes .chip.subject-chip { color: var(--ink-2); }
+.notes .chip.subject-chip.physics::before { background: var(--env); }
+.notes .chip.subject-chip.math::before { background: var(--violet); }
+.notes .chip.subject-chip.ml::before { background: var(--teal); }
+
+/* ---------- страница темы ---------- */
+
+.notes .theory { font-size: 1.04rem; line-height: 1.7; }
+.notes .theory p + p { margin-top: 12px; }
+.notes .sources { margin-top: 16px; color: var(--ink-3); }
+.notes details.advanced summary { font-weight: 500; list-style: none; justify-content: space-between; gap: 12px; min-height: 40px; }
+.notes details.advanced summary::-webkit-details-marker { display: none; }
+.notes details.advanced summary::after { content: "+"; font-size: 1.5rem; font-weight: 300; line-height: 1; color: var(--ink-3); }
+.notes details.advanced[open] summary::after { content: "−"; }
+.notes details.advanced ul { margin-top: 12px; gap: 10px; color: var(--ink-2); }
+
+.notes .relations { gap: 0; }
+.notes .relation { padding: 10px 0; border-top: 1px solid var(--line); }
+.notes .relation:first-child { border-top: 0; }
+.notes .relation .kind { min-width: 10em; color: var(--ink-3); font-size: .85rem; }
+
+/* ---------- поля и редактор ---------- */
+
+.notes textarea, .notes input[type="text"], .notes select { border: 0; background: var(--surface-2); border-radius: 12px; }
+.notes .card textarea, .notes .card input[type="text"], .notes .card select { background: var(--surface-2); }
+.notes textarea:focus, .notes input[type="text"]:focus, .notes select:focus { outline: 2px solid var(--ink); outline-offset: 0; }
+.notes .note-title { background: transparent; font-size: 2rem; font-weight: 500; letter-spacing: -0.01em; padding: 4px 0; border-radius: 0; }
+.notes .note-title:focus { outline: 0; background: transparent; box-shadow: inset 0 -2px 0 var(--ink); }
+.notes label.check input { accent-color: var(--ink); }
+
+.notes .editor { border: 0; border-radius: 20px; background: var(--surface); }
+.notes .editor:focus-within { box-shadow: 0 0 0 2px var(--ink); }
+.notes .toolbar { border-bottom: 1px solid var(--line); border-radius: 20px 20px 0 0; padding: 8px 10px; background: var(--surface); }
+.notes .toolbar button { font-weight: 500; border: 0; border-radius: 10px; }
+.notes .toolbar button:hover { background: var(--surface-2); }
+.notes .toolbar button[aria-pressed="true"] { background: var(--hover); border: 0; }
+.notes .toolbar .link-insert { background: var(--surface-2); }
+.notes .tiptap { padding: 18px 20px 22px; }
+.notes .tiptap .wikilink { color: var(--ink); background: var(--accent-soft); text-decoration-color: var(--accent); }
+
+/* ---------- проверка, повторение, карта ---------- */
+
+.notes .option { border: 0; background: var(--surface-2); border-radius: 14px; }
+.notes .option[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border: 0; }
+.notes .option .dot { border-color: var(--ink-3); }
+.notes .option[aria-pressed="true"] .dot { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px #FFFFFF; }
+.notes .option.right { background: var(--env-soft); box-shadow: inset 0 0 0 1.5px var(--env-ink); }
+.notes .option.wrong { background: #FBEDE7; box-shadow: inset 0 0 0 1.5px var(--terra); }
+.notes .review-row { position: relative; padding: 18px 24px; }
+.notes .review-row:has(.btn)::after { display: none; }
+.notes .review-banner { padding: 20px 24px; }
+.notes .graph-wrap { border: 0; border-radius: var(--radius); }
+.notes .kn-node { border-width: 1.5px; border-radius: 14px; box-shadow: none; }
+.notes .kn-node b { font-weight: 500; }
+.notes .legend { color: var(--ink-3); }
+
+/* ---------- телефон ---------- */
+
+@media (max-width: 560px) {
+    .notes .notes-inner { padding: 22px 14px calc(40px + var(--safe-bottom)); gap: 16px; }
+    .notes h1 { font-size: 1.8rem; }
+    .notes .card { padding: 18px; }
+    .notes .lead { font-size: .98rem; }
+    .notes .subject-switch { padding: 8px; }
+    /* Три равные «таблетки» в один ряд: длинное название переносится внутри. */
+    .notes .subject-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 4px; }
+    .notes .subject-tab,
+    .notes .subject-tab.physics[aria-selected="true"], .notes .subject-tab.math[aria-selected="true"], .notes .subject-tab.ml[aria-selected="true"] {
+        justify-content: center; text-align: center; padding: 8px 6px; min-height: 54px; font-size: .95rem; line-height: 1.2;
+    }
+    .notes .topic-grid { grid-template-columns: 1fr; }
+    .notes .home-actions { grid-template-columns: 1fr; }
+    .notes .note-title { font-size: 1.6rem; }
+}
+
+/* Верхняя панель, пока открыт конспект: белая, с тонкой линией снизу. */
+.app.mode-notes .topbar { background: #FFFFFF; border-bottom: 1px solid #EEF0F4; }
+.app.mode-notes .segmented { background: #F5F7FA; }
+.app.mode-notes .segmented button { font-weight: 500; color: #575C66; }
+.app.mode-notes .segmented button[aria-pressed="true"] { background: #242933; color: #FFFFFF; }
+.app.mode-notes .icon-btn { border: 0; background: #F5F7FA; }
+.app.mode-notes .badge { background: #F0B419; color: #FFFFFF; }
+.app.mode-notes .brand { font-weight: 600; }

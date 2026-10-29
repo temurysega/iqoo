@@ -83,7 +83,7 @@ function App ()
         : (planet === 'light' ? 'MapLight' : planet === 'data' ? 'MapData' : 'Map');
 
     return (
-        <div className="app">
+        <div className={`app ${mode ? `mode-${mode}` : ''}`}>
             {mode !== null && <TopBar />}
             <main className="main">
                 {mode === null && <Onboarding />}

@@ -6,6 +6,7 @@ import { lab } from './lab/controller';
 import { mathLab } from './lab/mathController';
 import { initPwa } from './platform/pwa';
 import './styles.css';
+import './notes/notes-theme.css';
 
 // Для ручной проверки QA в режиме разработки: управление попыткой из консоли.
 if (import.meta.env.DEV) Object.assign(window, { __lab: lab, __math: mathLab, __app: { getState, setState, openLab, switchMode } });

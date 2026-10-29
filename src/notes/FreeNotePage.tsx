@@ -134,7 +134,7 @@ export function MyNotes ()
         notesPush({ name: 'note', noteId: n.id });
     };
     return (
-        <section className="stack">
+        <section className="card stack my-notes">
             <div className="row between">
                 <h2>Мои заметки</h2>
                 <button className="btn primary small" onClick={() => void create()}>+ Новая заметка</button>
@@ -184,7 +184,7 @@ function ObsidianExport ()
     };
     return (
         <div className="row">
-            <button className="btn soft" disabled={busy} onClick={() => void run()}>Выгрузить для Obsidian (.zip)</button>
+            <button className="link-more" disabled={busy} onClick={() => void run()}>Выгрузить для Obsidian (.zip)</button>
             <span className="tiny muted">18 тем, твои заметки и выводы — файлы Markdown со ссылками [[…]].</span>
         </div>
     );

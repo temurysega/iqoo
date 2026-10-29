@@ -23,7 +23,7 @@ export function Crumbs ({ title }: { title: string })
 {
     return (
         <div className="crumbs">
-            <button className="btn soft small" onClick={() => notesBack()} aria-label="Назад">← Назад</button>
+            <button className="back-link" onClick={() => notesBack()}>Назад</button>
             <span className="muted small">{title}</span>
         </div>
     );

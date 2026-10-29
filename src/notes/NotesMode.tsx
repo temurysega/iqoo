@@ -71,13 +71,15 @@ function SubjectTabs ()
 {
     const subject = useApp(s => s.subject);
     return (
-        <div className="subject-tabs" role="tablist" aria-label="Предмет">
-            {SUBJECT_ORDER.map(id => (
-                <button key={id} role="tab" aria-selected={subject === id} className={`subject-tab ${id}`} onClick={() => setState({ subject: id })}>
-                    <span aria-hidden="true">{SUBJECTS[id].icon}</span> {SUBJECTS[id].title}
-                    <small>{SUBJECTS[id].tagline}</small>
-                </button>
-            ))}
+        <div className="subject-switch">
+            <div className="subject-tabs" role="tablist" aria-label="Предмет">
+                {SUBJECT_ORDER.map(id => (
+                    <button key={id} role="tab" aria-selected={subject === id} className={`subject-tab ${id}`} onClick={() => setState({ subject: id })}>
+                        {SUBJECTS[id].title}
+                    </button>
+                ))}
+            </div>
+            <p className="subject-caption">{SUBJECTS[subject].tagline}</p>
         </div>
     );
 }
@@ -115,7 +117,7 @@ function TakeKonspekt ({ subject, topicId, label }: { subject: SubjectId; topicI
     return (
         <div className="row">
             <button className="btn primary" disabled={busy} onClick={() => void save()}>{label}</button>
-            <button className="btn soft" disabled={busy} onClick={() => void copy()}>Скопировать текст</button>
+            <button className="link-more" disabled={busy} onClick={() => void copy()}>Скопировать текст</button>
         </div>
     );
 }
@@ -136,7 +138,7 @@ function Home ()
         <>
             <div className="stack" style={{ gap: 4 }}>
                 <h1>{student ? 'Быстрый конспект' : 'Конспект'}</h1>
-                <p className="muted">{student
+                <p className="lead">{student
                     ? 'Главное по темам за минуту: формулы, определения и строгий блок для старшеклассника и студента. Конспект можно забрать файлом.'
                     : 'Темы, карта понятий, твои записи и карточки опытов. Всё, что ты делаешь в приключении, появляется здесь.'}</p>
             </div>
@@ -147,10 +149,7 @@ function Home ()
 
             {student && (
                 <section className={`card quick stack ${subject}`}>
-                    <div className="row between">
-                        <h2>{SUBJECTS[subject].title}: главное</h2>
-                        <span className="chip">{SUBJECTS[subject].tagline}</span>
-                    </div>
+                    <h2>{SUBJECTS[subject].title}: главное</h2>
                     <ul className="quick-list">
                         {ids.map(id =>
                         {
@@ -158,7 +157,7 @@ function Home ()
                             return (
                                 <li key={id}>
                                     <button className="quick-item" onClick={() => notesPush({ name: 'topic', topicId: id })}>
-                                        <b>{t.title}</b>{t.formula && <span className="formula">{t.formula}</span>}
+                                        <span className="qi-main"><b>{t.title}</b>{t.formula && <span className="formula">{t.formula}</span>}</span>
                                         <span className="small muted">{firstSentence(t.theory[0])}</span>
                                     </button>
                                 </li>
