@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { launchTask } from '../../app/launch';
 import { setState, switchMode, useApp } from '../../app/store';
 import { AnyTaskId, PLANET_TASKS, taskMeta } from '../../learning/catalog';
-import { PlanetId, SUBJECTS, subjectOfPlanet } from '../../learning/subjects';
+import { PLANET_ORDER, PlanetId, SUBJECTS, subjectOfPlanet } from '../../learning/subjects';
 import { emit, on } from '../../shared/events';
 import type { StoryFlags } from '../../shared/model';
 
@@ -17,7 +17,17 @@ const INTRO: Record<PlanetId, string[]> = {
     light: [
         'Планета Света живёт по прямым линиям: её звёзды-навигаторы зажигает луч обсерватории.',
         'Звёзды погасли. Звездочёт настраивает луч — и ему нужен тот, кто умеет считать наклон.'
+    ],
+    data: [
+        'На Планете Данных стоит Обучающая башня: её модели предсказывали маршруты кораблей.',
+        'Сбой стёр все модели. Робот Бит собрал данные — осталось научить модели заново.'
     ]
+};
+
+const NPC: Record<PlanetId, { name: string; avatar: string; done: string }> = {
+    ice: { name: 'Фонарщик', avatar: '', done: 'кристалл доставлен' },
+    light: { name: 'Звездочёт', avatar: 'stargazer', done: 'звёзды горят' },
+    data: { name: 'Робот Бит', avatar: 'robot', done: 'модель обучена' }
 };
 
 function StoryIntro ({ planet }: { planet: PlanetId })
@@ -46,21 +56,9 @@ function StoryIntro ({ planet }: { planet: PlanetId })
 
 function planetState (planet: PlanetId, f: StoryFlags): { lit: boolean; transferDone: boolean }
 {
-    return planet === 'ice'
-        ? { lit: f.lighthouseLit, transferDone: f.rescueDocked }
-        : { lit: f.observatoryLit, transferDone: f.bridgeDone };
-}
-
-function subtitleFor (planet: PlanetId, f: StoryFlags, next: AnyTaskId | undefined): string
-{
-    const { lit, transferDone } = planetState(planet, f);
-    if (planet === 'ice')
-    {
-        if (lit) return transferDone ? 'Маяк горит, аппарат спасён. Можно повторить любой опыт или открыть конспект.' : 'Маяк горит! С орбиты пришёл сигнал — нажми на аппарат в небе.';
-        return `Маяк погас. Фонарщику нужны кристаллы${next ? `: следующая станция — ${taskMeta(next).station.replace('Станция ', '')}.` : '.'}`;
-    }
-    if (lit) return transferDone ? 'Все звёзды горят, запись с Ледяной планеты разобрана.' : 'Обсерватория сияет! С Ледяной планеты пришла запись — нажми на сигнал в небе.';
-    return `Звёзды-навигаторы погасли${next ? `: следующая станция — ${taskMeta(next).station}.` : '.'}`;
+    if (planet === 'ice') return { lit: f.lighthouseLit, transferDone: f.rescueDocked };
+    if (planet === 'light') return { lit: f.observatoryLit, transferDone: f.bridgeDone };
+    return { lit: f.towerLit, transferDone: f.forecastDone };
 }
 
 export function MapHud ()
@@ -83,16 +81,19 @@ export function MapHud ()
         <div className={`overlay planet-${planet}`}>
             <div className="map-title">
                 <h1>{subject.planetTitle}</h1>
-                <p>{subtitleFor(planet, flags, next)}</p>
             </div>
             <div className="planet-switch" role="group" aria-label="Планета">
-                {(['ice', 'light'] as PlanetId[]).map(p => (
-                    <button key={p} className={`planet-chip ${p}`} aria-pressed={planet === p}
-                        onClick={() => planet !== p && setState({ planet: p, station: null })}>
-                        <span aria-hidden="true">{SUBJECTS[subjectOfPlanet(p)].icon}</span>
-                        <span><b>{SUBJECTS[subjectOfPlanet(p)].title}</b><small>{SUBJECTS[subjectOfPlanet(p)].planetTitle}</small></span>
-                    </button>
-                ))}
+                {PLANET_ORDER.map(p =>
+                {
+                    const sub = SUBJECTS[subjectOfPlanet(p)];
+                    return (
+                        <button key={p} className={`planet-chip ${p}`} aria-pressed={planet === p}
+                            onClick={() => planet !== p && setState({ planet: p, station: null })}>
+                            <span aria-hidden="true">{sub.icon}</span>
+                            <span><b>{sub.title}</b><small>{sub.planetTitle}</small></span>
+                        </button>
+                    );
+                })}
             </div>
             {!station && (
                 <nav className="stations" aria-label="Станции">
@@ -104,7 +105,7 @@ export function MapHud ()
                             <button key={id} className={`station-btn ${done ? 'done' : ''} ${id === next ? 'next' : ''}`}
                                 onClick={() => (id === transfer ? setState({ station: transfer }) : emit('map:walk-to', { taskId: id }))}>
                                 <span className="num" aria-hidden="true">{done ? '✓' : t.order}</span>
-                                <span>{t.title}<small>{done ? (planet === 'ice' ? 'кристалл доставлен' : 'звёзды горят') : t.isTransfer ? 'новая задача' : t.station}</small></span>
+                                <span>{t.title}<small>{done ? NPC[planet].done : t.isTransfer ? 'новая задача' : t.station}</small></span>
                             </button>
                         );
                     })}
@@ -124,14 +125,14 @@ function StationDialog ({ taskId, planet }: { taskId: AnyTaskId; planet: PlanetI
     const atEnd = i >= lines.length - 1;
     const speaker = task.isTransfer
         ? (planet === 'ice' ? 'Сигнал с орбиты' : 'Сигнал с Ледяной планеты')
-        : (planet === 'ice' ? 'Фонарщик' : 'Звездочёт');
+        : NPC[planet].name;
 
     useEffect(() => { setI(0); }, [taskId]);
 
     return (
         <section className="dialog" role="dialog" aria-label={task.title}>
             <div className="speaker">
-                <span className={`avatar ${planet === 'light' ? 'stargazer' : ''}`} aria-hidden="true" />
+                <span className={`avatar ${NPC[planet].avatar}`} aria-hidden="true" />
                 <div>
                     <b>{speaker}</b>
                     <div className="tiny muted">{task.title} · реплика {i + 1} из {lines.length}</div>

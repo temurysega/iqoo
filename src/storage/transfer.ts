@@ -1,5 +1,5 @@
 import { MISCONCEPTION_CAPTION } from '../shared/model';
-import type { Attempt, Experiment, LearningEvent, MathAttempt, Note, Progress, Settings } from '../shared/model';
+import type { Attempt, Experiment, LearningEvent, MathAttempt, MlAttempt, Note, Progress, Settings } from '../shared/model';
 import { BackupRecord, db, SCHEMA_VERSION } from './db';
 import { defaultProgress, defaultSettings, notifyChanged } from './repo';
 
@@ -20,6 +20,8 @@ export interface ExportFile
     attempts: Attempt[];
     /** С версии схемы 2; в файлах версии 1 отсутствует. */
     mathAttempts?: MathAttempt[];
+    /** С версии схемы 3. */
+    mlAttempts?: MlAttempt[];
     experiments: (Experiment & { caption?: string })[];
     events: LearningEvent[];
     progress: Progress;
@@ -29,10 +31,11 @@ export interface ExportFile
 export async function exportAll (): Promise<ExportFile>
 {
     const d = await db();
-    const [notes, attempts, mathAttempts, experiments, events, progress, settings] = await Promise.all([
+    const [notes, attempts, mathAttempts, mlAttempts, experiments, events, progress, settings] = await Promise.all([
         d.getAll('notes'),
         d.getAll('attempts'),
         d.getAll('mathAttempts'),
+        d.getAll('mlAttempts'),
         d.getAll('experiments'),
         d.getAll('events'),
         d.get('kv', 'progress'),
@@ -45,6 +48,7 @@ export async function exportAll (): Promise<ExportFile>
         notes,
         attempts,
         mathAttempts,
+        mlAttempts,
         // Подпись гипотезы присутствует и в экспорте.
         experiments: experiments.map(e => e.misconceptionModelId ? { ...e, caption: MISCONCEPTION_CAPTION } : e),
         events,
@@ -111,7 +115,8 @@ export function checkImport (text: string): ImportCheck
         checkList(raw.attempts, 'попытки', v => isStr(v.taskId, 40) && isStr(v.modelVersion, 80) && isObj(v.conditions) && Array.isArray(v.inputLog) && isNum(v.startedAt)),
         checkList(raw.experiments, 'опыты', v => isStr(v.attemptId, 200) && Array.isArray(v.topicIds) && (v.learnerConclusion === null || isStr(v.learnerConclusion))),
         checkList(raw.events, 'события', v => isStr(v.type, 60) && isNum(v.at) && Array.isArray(v.topicIds)),
-        raw.mathAttempts === undefined ? null : checkList(raw.mathAttempts, 'опыты обсерватории', v => isStr(v.taskId, 40) && isNum(v.k) && isNum(v.b) && Array.isArray(v.hits))
+        raw.mathAttempts === undefined ? null : checkList(raw.mathAttempts, 'опыты обсерватории', v => isStr(v.taskId, 40) && isNum(v.k) && isNum(v.b) && Array.isArray(v.hits)),
+        raw.mlAttempts === undefined ? null : checkList(raw.mlAttempts, 'опыты Обучающей башни', v => isStr(v.taskId, 40) && isObj(v.params) && isNum(v.loss) && typeof v.success === 'boolean')
     ].filter(Boolean);
     if (problems.length > 0)
     {
@@ -123,7 +128,7 @@ export function checkImport (text: string): ImportCheck
         data,
         counts: {
             notes: data.notes.length,
-            attempts: data.attempts.length + (data.mathAttempts?.length ?? 0),
+            attempts: data.attempts.length + (data.mathAttempts?.length ?? 0) + (data.mlAttempts?.length ?? 0),
             experiments: data.experiments.length,
             events: data.events.length
         }
@@ -148,17 +153,19 @@ export async function getBackup (): Promise<BackupRecord | undefined>
 export async function importAll (data: ExportFile): Promise<void>
 {
     const d = await db();
-    const tx = d.transaction(['notes', 'attempts', 'mathAttempts', 'experiments', 'events', 'kv'], 'readwrite');
+    const tx = d.transaction(['notes', 'attempts', 'mathAttempts', 'mlAttempts', 'experiments', 'events', 'kv'], 'readwrite');
     await Promise.all([
         tx.objectStore('notes').clear(),
         tx.objectStore('attempts').clear(),
         tx.objectStore('mathAttempts').clear(),
+        tx.objectStore('mlAttempts').clear(),
         tx.objectStore('experiments').clear(),
         tx.objectStore('events').clear()
     ]);
     for (const n of data.notes) await tx.objectStore('notes').put(n);
     for (const a of data.attempts) await tx.objectStore('attempts').put(a);
     for (const a of data.mathAttempts ?? []) await tx.objectStore('mathAttempts').put(a);
+    for (const a of data.mlAttempts ?? []) await tx.objectStore('mlAttempts').put(a);
     for (const e of data.experiments)
     {
         const { caption: _caption, ...rest } = e;
@@ -172,5 +179,5 @@ export async function importAll (data: ExportFile): Promise<void>
     const curSettings = (await kv.get('settings')) as Settings | undefined;
     await kv.put({ ...defaultSettings(), ...curSettings, ...data.settings, id: 'settings', schemaVersion: SCHEMA_VERSION });
     await tx.done;
-    notifyChanged('notes', 'attempts', 'mathAttempts', 'experiments', 'events', 'kv');
+    notifyChanged('notes', 'attempts', 'mathAttempts', 'mlAttempts', 'experiments', 'events', 'kv');
 }

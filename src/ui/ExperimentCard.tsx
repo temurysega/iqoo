@@ -2,17 +2,21 @@ import { ReactNode, useState } from 'react';
 import { launchTask } from '../app/launch';
 import { notesPush, openLab, setState, switchMode } from '../app/store';
 import { lab } from '../lab/controller';
-import { isMathTaskId, taskMeta } from '../learning/catalog';
+import { isMathTaskId, isMlTaskId, PLANET_TASKS, taskMeta } from '../learning/catalog';
 import { MATH_TASKS, MathTaskDef } from '../learning/mathTasks';
+import { ML_TASKS, MlTaskDef } from '../learning/mlTasks';
+import { SUBJECTS } from '../learning/subjects';
 import { TASKS } from '../learning/tasks';
 import { TOPICS } from '../learning/topics';
 import { fmt, lineFormula } from '../math/beam';
-import { Attempt, Experiment, MathAttempt, MISCONCEPTION_CAPTION, RubricScore } from '../shared/model';
+import { fmtLoss } from '../ml/regression';
+import { Attempt, Experiment, MathAttempt, MISCONCEPTION_CAPTION, MlAttempt, RubricScore } from '../shared/model';
 import { MODEL_VERSION } from '../simulation/types';
-import { addEvents, getAttempt, getExperiment, getMathAttempt, getNote, makeEvent, updateExperiment } from '../storage/repo';
+import { addEvents, getAttempt, getExperiment, getMathAttempt, getMlAttempt, getNote, makeEvent, updateExperiment } from '../storage/repo';
 import { Chart } from './Chart';
 import { formatDate, num, useDb } from './hooks';
 import { LinePlot } from './LinePlot';
+import { LossCurve, MlPlot } from './MlPlot';
 
 interface Props
 {
@@ -33,8 +37,10 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
 {
     const exp = useDb(async () => (await getExperiment(experimentId)) ?? null, [experimentId], ['experiments']);
     const isMath = !!exp && isMathTaskId(exp.taskId);
-    const attempt = useDb(async () => (exp && !isMath ? getAttempt(exp.attemptId) : undefined), [exp?.attemptId, isMath], ['attempts']);
+    const isMl = !!exp && isMlTaskId(exp.taskId);
+    const attempt = useDb(async () => (exp && !isMath && !isMl ? getAttempt(exp.attemptId) : undefined), [exp?.attemptId, isMath, isMl], ['attempts']);
     const mathAttempt = useDb(async () => (exp && isMath ? getMathAttempt(exp.attemptId) : undefined), [exp?.attemptId, isMath], ['mathAttempts']);
+    const mlAttempt = useDb(async () => (exp && isMl ? getMlAttempt(exp.attemptId) : undefined), [exp?.attemptId, isMl], ['mlAttempts']);
     const note = useDb(async () => (exp ? getNote(exp.noteId) : undefined), [exp?.noteId], ['notes']);
     const [draft, setDraft] = useState('');
 
@@ -44,10 +50,10 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
     const task = taskMeta(exp.taskId);
     const isCompare = !!exp.misconceptionModelId;
     const blockAlive = note ? note.blockIds.includes(exp.blockId) : true;
-    const pred = isMath ? mathAttempt?.prediction : attempt?.prediction;
+    const pred = isMath ? mathAttempt?.prediction : isMl ? mlAttempt?.prediction : attempt?.prediction;
     const predText = pred ? (task.prediction.options.find(o => o.id === pred.optionId)?.text ?? pred.text) : null;
     const primary = TOPICS[exp.topicIds[0]] ?? TOPICS[task.primaryTopicId];
-    const hintCount = isMath ? mathAttempt?.hintIds.length : attempt?.hintIds.length;
+    const hintCount = isMath ? mathAttempt?.hintIds.length : isMl ? mlAttempt?.hintIds.length : attempt?.hintIds.length;
 
     const openInNotes = () =>
     {
@@ -86,12 +92,13 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
         void updateExperiment(exp.id, { rubricScore: v === '' ? null : (Number(v) as RubricScore) });
     };
 
-    const done = isMath ? !!mathAttempt?.success : attempt?.result?.outcome === 'success' && !isCompare;
+    const done = isMath ? !!mathAttempt?.success : isMl ? !!mlAttempt?.success : attempt?.result?.outcome === 'success' && !isCompare;
+    const subject = SUBJECTS[task.subject];
     const header = (
         <div className="row between">
             <div>
                 <h3>{isCompare ? 'СБОЙ: проверка гипотезы' : task.title}</h3>
-                <div className="meta">{formatDate(exp.createdAt)} · {isMath ? 'Математика' : 'Физика'} · {primary.title}</div>
+                <div className="meta">{formatDate(exp.createdAt)} · {subject.title} · {primary.title}</div>
             </div>
             {done && <span className="chip done">Цель достигнута</span>}
         </div>
@@ -105,6 +112,7 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
         <div className="chips">
             {attempt && <span className="chip">{KIND_LABEL[attempt.kind]}</span>}
             {mathAttempt && <span className="chip">выстрел № {mathAttempt.shot}</span>}
+            {mlAttempt && <span className="chip">проверка № {mlAttempt.shot}</span>}
             {hintCount !== undefined && (hintCount > 0
                 ? <span className="chip hint">подсказок: {hintCount}</span>
                 : <span className="chip">без подсказок</span>)}
@@ -117,7 +125,7 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
     if (variant === 'compact' || variant === 'inline')
     {
         return (
-            <div className={`card exp-card ${variant === 'inline' ? 'raised' : ''} ${isMath ? 'math' : ''}`} contentEditable={false}>
+            <div className={`card exp-card ${variant === 'inline' ? 'raised' : ''} ${task.subject}`} contentEditable={false}>
                 {header}
                 {isCompare && <span className="misconception-caption">{MISCONCEPTION_CAPTION}</span>}
                 {conclusion}
@@ -171,7 +179,7 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
             <div className="row">
                 <button className="btn primary" onClick={repeat}>Повторить в лаборатории</button>
                 {!isCompare && !task.isTransfer && (
-                    <button className="btn soft" onClick={() => { switchMode('adventure'); launchTask(isMath ? 'beam-speed' : 'rescue'); }}>Новая проверочная задача</button>
+                    <button className="btn soft" onClick={() => { switchMode('adventure'); launchTask(PLANET_TASKS[subject.planet].transfer); }}>Новая проверочная задача</button>
                 )}
                 <button className="btn soft" onClick={() => notesPush({ name: 'topic', topicId: primary.id })}>Тема «{primary.title}»</button>
             </div>
@@ -200,7 +208,50 @@ export function ExperimentCard ({ experimentId, variant, context }: Props)
         );
     }
 
+    if (isMl)
+    {
+        const mt = ML_TASKS[exp.taskId as keyof typeof ML_TASKS];
+        return (
+            <article className="card exp-card ml stack">
+                {header}
+                <section>
+                    <h4>Предположение до запуска</h4>
+                    <p>{predText ? `«${predText}»` : <span className="muted">Прогноз не записан</span>}</p>
+                </section>
+                <MlConditions task={mt} attempt={mlAttempt} />
+                <section className="stack">
+                    <h4>Наблюдение</h4>
+                    <p>{exp.observedSummary}</p>
+                    {mlAttempt && <MlPlot task={mt} k={mlAttempt.k} b={mlAttempt.b} coeffs={mlAttempt.coeffs} forecast={mlAttempt.forecast} />}
+                    {mlAttempt?.curve && mlAttempt.curve.length > 1 && <LossCurve curve={mlAttempt.curve} steps={mt.steps} target={mt.maxLoss} />}
+                </section>
+                {conclusionBlock}
+                {footer}
+            </article>
+        );
+    }
+
     return <PhysicsFull exp={exp} attempt={attempt} predText={predText} header={header} conclusionBlock={conclusionBlock} footer={footer} isCompare={isCompare} />;
+}
+
+function MlConditions ({ task, attempt }: { task: MlTaskDef; attempt: MlAttempt | undefined })
+{
+    const p = attempt?.params;
+    return (
+        <section>
+            <h4>Условия</h4>
+            <div className="chips">
+                <span className="chip">{task.kind === 'overfit' ? 'многочлен' : task.names.x === 'x' ? 'ŷ = kx + b' : 'x̂ = k·t + b'}</span>
+                <span className="chip">{task.data.length} обучающих точек{task.test ? `, ${task.test.length} проверочных` : ''}</span>
+                {p?.eta !== undefined && <span className="chip">η = {fmt(p.eta)}, шагов: {p.steps}</span>}
+                {p?.degree !== undefined && <span className="chip">степень {p.degree}</span>}
+                {p?.k !== undefined && <span className="chip">k = {fmt(p.k)}, b = {fmt(p.b ?? 0)}</span>}
+                {attempt && <span className="chip">MSE = {fmtLoss(attempt.loss)}{attempt.testLoss !== null ? ` · на проверке ${fmtLoss(attempt.testLoss)}` : ''}</span>}
+                <span className="chip">цель ≤ {fmt(task.maxLoss)}</span>
+                <span className="chip">модель {attempt?.modelVersion ?? 'ml-regression@1'}</span>
+            </div>
+        </section>
+    );
 }
 
 function MathConditions ({ task, attempt }: { task: MathTaskDef; attempt: MathAttempt | undefined })

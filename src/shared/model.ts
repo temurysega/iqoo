@@ -1,5 +1,6 @@
 import type { AnyTaskId } from '../learning/catalog';
 import type { MathTaskId, Pt } from '../learning/mathTasks';
+import type { MlTaskId } from '../learning/mlTasks';
 import type { TaskId } from '../learning/tasks';
 import type { TopicId } from '../learning/topics';
 import type { Conditions, Goal, InputEvent, Sample, SimState } from '../simulation/types';
@@ -145,6 +146,10 @@ export interface StoryFlags
     observatoryLit: boolean;
     /** Задача-мост «скорость — это наклон» решена. */
     bridgeDone: boolean;
+    /** Планета Данных: три модели башни обучены. */
+    towerLit: boolean;
+    /** Прогноз для платформы с Ледяной планеты сделан. */
+    forecastDone: boolean;
 }
 
 /** Попытка в обсерватории: один выстрел лучом с выбранными k и b. */
@@ -160,6 +165,37 @@ export interface MathAttempt
     hits: boolean[];
     success: boolean;
     /** Номер выстрела в этом заходе на станцию. */
+    shot: number;
+    hintIds: string[];
+    startedAt: number;
+    endedAt: number;
+}
+
+/** Попытка в Обучающей башне: одна проверка модели (подбор, спуск или степень многочлена). */
+export interface MlAttempt
+{
+    id: string;
+    taskId: MlTaskId;
+    modelVersion: string;
+    prediction: Prediction | null;
+    /** Что выбрал ученик: k и b вручную, шаг обучения или степень многочлена. */
+    params: { k?: number; b?: number; eta?: number; steps?: number; degree?: number };
+    /** Итоговая прямая (после подбора или спуска); null для многочлена. */
+    k: number | null;
+    b: number | null;
+    /** Коэффициенты многочлена при u⁰…uᵈ, u = x / scale. */
+    coeffs: number[] | null;
+    /** Ошибка на обучающих точках. */
+    loss: number;
+    /** Ошибка на проверочных точках (переобучение). */
+    testLoss: number | null;
+    /** Кривая обучения: ошибка после каждого шага спуска. */
+    curve: number[] | null;
+    /** Прогноз модели в момент forecastAt. */
+    forecast: number | null;
+    diverged: boolean;
+    success: boolean;
+    /** Номер проверки в этом заходе на станцию. */
     shot: number;
     hintIds: string[];
     startedAt: number;

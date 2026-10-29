@@ -7,7 +7,7 @@ import { SUBJECT_ORDER, SUBJECTS, SubjectId } from '../learning/subjects';
 import { RELATION_LABEL, RELATIONS, SOURCES, TOPIC_ORDER, TopicId, TOPICS, topicsOf } from '../learning/topics';
 import { copyText, saveJsonFile, saveTextFile } from '../platform/native';
 import type { Audience } from '../shared/model';
-import { experimentForAttempt, experimentsForTopic, listAttempts, listEvents, listExperiments, listMathAttempts, topicNoteId } from '../storage/repo';
+import { experimentForAttempt, listAttempts, listEvents, listExperiments, listMathAttempts, listMlAttempts } from '../storage/repo';
 import { backupCurrent, checkImport, exportAll, getBackup, importAll } from '../storage/transfer';
 import { ExperimentCard } from '../ui/ExperimentCard';
 import { formatDate, useDb } from '../ui/hooks';
@@ -28,6 +28,8 @@ function firstSentence (text: string): string
     const first = text.split('. ')[0];
     return /[.!?]$/.test(first) ? first : `${first}.`;
 }
+
+const LAB_NAME: Record<SubjectId, string> = { physics: 'Лаборатория', math: 'Обсерватория', ml: 'Обучающая башня' };
 
 function transferOf (subject: SubjectId): AnyTaskId
 {
@@ -140,7 +142,7 @@ function Home ()
     const flags = useApp(s => s.progress.storyFlags);
     const student = audience === 'student';
     const transfer = transferOf(subject);
-    const transferDone = subject === 'physics' ? flags.rescueDocked : flags.bridgeDone;
+    const transferDone = subject === 'physics' ? flags.rescueDocked : subject === 'math' ? flags.bridgeDone : flags.forecastDone;
     const ids = topicsOf(subject);
 
     return (
@@ -220,8 +222,6 @@ function TopicPage ({ topicId }: { topicId: TopicId })
     const { statuses } = useStatuses();
     const links = useApp(s => s.progress.personalLinks);
     const audience = useApp(s => s.settings.audience);
-    const exps = useDb(() => experimentsForTopic(topicId), [topicId], ['experiments']);
-    const others = (exps ?? []).filter(e => e.noteId !== topicNoteId(topicId));
     const [linkTarget, setLinkTarget] = useState<TopicId | ''>('');
     const [linkLabel, setLinkLabel] = useState('');
     const rel = RELATIONS.filter(r => r.source === topicId || r.target === topicId);
@@ -254,7 +254,7 @@ function TopicPage ({ topicId }: { topicId: TopicId })
                 <h3>Посмотреть в опыте</h3>
                 <p className="small muted">{t.opens}</p>
                 <div className="row">
-                    <button className="btn primary" onClick={() => startLab(task.id, topicId)}>{t.subject === 'math' ? 'Обсерватория' : 'Лаборатория'}: {task.title}</button>
+                    <button className="btn primary" onClick={() => startLab(task.id, topicId)}>{LAB_NAME[t.subject]}: {task.title}</button>
                     {topicId !== 'idealization' && topicId !== 'coords' && <button className="btn soft" onClick={() => startLab(transfer, topicId)}>Проверить себя</button>}
                 </div>
             </section>
@@ -270,13 +270,6 @@ function TopicPage ({ topicId }: { topicId: TopicId })
                 <p className="small muted">Сюда автоматически попадают карточки опытов этой темы. Карточку можно удалить из текста — в истории опытов она останется.</p>
                 <NoteEditor topicId={topicId} />
             </section>
-
-            {others.length > 0 && (
-                <section className="stack">
-                    <h2>Опыты по теме из других заданий</h2>
-                    {others.map(e => <ExperimentCard key={e.id} experimentId={e.id} variant="compact" context="notes" />)}
-                </section>
-            )}
 
             <section className="card stack">
                 <h3>Связи</h3>
@@ -327,7 +320,7 @@ function DiaryPage ()
             <Crumbs title="Все опыты" />
             <h1>Все опыты</h1>
             <p className="muted small">Та же история, что и в дневнике исследователя. Повторный просмотр не создаёт новую попытку.</p>
-            {list && list.length === 0 && <div className="empty">Опытов пока нет. Начни с лаборатории «Участок без питания» или с «Звёздной арки» на Планете Света.</div>}
+            {list && list.length === 0 && <div className="empty">Опытов пока нет. Начни с лаборатории «Участок без питания», со «Звёздной арки» на Планете Света или с «Поля точек» на Планете Данных.</div>}
             {list?.map(e => <ExperimentCard key={e.id} experimentId={e.id} variant="compact" context="notes" />)}
         </>
     );
@@ -337,7 +330,8 @@ function MistakesPage ()
 {
     const attempts = useDb(listAttempts, [], ['attempts']);
     const mathAttempts = useDb(listMathAttempts, [], ['mathAttempts']);
-    const items = useMemo(() => recentMistakes(attempts ?? [], 30, mathAttempts ?? []), [attempts, mathAttempts]);
+    const mlAttempts = useDb(listMlAttempts, [], ['mlAttempts']);
+    const items = useMemo(() => recentMistakes(attempts ?? [], 30, mathAttempts ?? [], mlAttempts ?? []), [attempts, mathAttempts, mlAttempts]);
     const open = async (attemptId: string, taskId: AnyTaskId) =>
     {
         const exp = await experimentForAttempt(attemptId);
@@ -349,7 +343,7 @@ function MistakesPage ()
             <Crumbs title="Последние ошибки" />
             <h1>Последние ошибки</h1>
             <p className="muted small">Где прогноз разошёлся с наблюдением и какие попытки не получились. Это не оценка — это места, к которым полезно вернуться.</p>
-            {attempts && mathAttempts && items.length === 0 && <div className="empty">Ошибок пока нет — или ещё не было попыток.</div>}
+            {attempts && mathAttempts && mlAttempts && items.length === 0 && <div className="empty">Ошибок пока нет — или ещё не было попыток.</div>}
             {items.map(m => (
                 <div className="card row between" key={m.id}>
                     <div>

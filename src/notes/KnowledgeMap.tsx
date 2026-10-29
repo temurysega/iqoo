@@ -8,7 +8,7 @@ import { uid } from '../shared/model';
 import { listEvents, listExperiments, updateProgress } from '../storage/repo';
 import { useDb } from '../ui/hooks';
 
-// Карта шести понятий. Связи «связано с» и «полезно вспомнить» задаёт автор
+// Карта понятий трёх предметов. Связи «связано с» и «полезно вспомнить» задаёт автор
 // содержания; ученик может добавить личную связь, протянув линию между узлами.
 
 const WIDE: Record<TopicId, { x: number; y: number }> = {
@@ -23,7 +23,13 @@ const WIDE: Record<TopicId, { x: number; y: number }> = {
     slope: { x: 1140, y: -40 },
     intercept: { x: 1140, y: 300 },
     parallel: { x: 1400, y: 130 },
-    coords: { x: 1140, y: 520 }
+    coords: { x: 1140, y: 520 },
+    dataset: { x: 250, y: 780 },
+    model: { x: 560, y: 680 },
+    overfit: { x: 400, y: 960 },
+    loss: { x: 900, y: 800 },
+    gradient: { x: 1420, y: 700 },
+    lrate: { x: 1420, y: 920 }
 };
 
 // Вертикальная раскладка для телефона: узлы остаются читаемыми без масштабирования.
@@ -39,7 +45,13 @@ const TALL: Record<TopicId, { x: number; y: number }> = {
     slope: { x: 190, y: 790 },
     intercept: { x: 90, y: 940 },
     parallel: { x: 190, y: 1090 },
-    coords: { x: 0, y: 1090 }
+    coords: { x: 0, y: 1090 },
+    model: { x: 90, y: 1280 },
+    dataset: { x: 0, y: 1430 },
+    loss: { x: 190, y: 1430 },
+    overfit: { x: 0, y: 1580 },
+    gradient: { x: 190, y: 1580 },
+    lrate: { x: 190, y: 1730 }
 };
 
 function useNarrow (): boolean
@@ -148,7 +160,7 @@ export function KnowledgeMap ()
                 <span><i style={{ background: '#4A5A68' }} />связано с</span>
                 <span><i style={{ background: 'repeating-linear-gradient(90deg,#4A5A68 0 6px,transparent 6px 11px)' }} />полезно вспомнить</span>
                 <span><i style={{ background: '#D5AE64' }} />моя связь</span>
-                <span><i style={{ background: '#B8862E' }} />мост между физикой и математикой</span>
+                <span><i style={{ background: '#B8862E' }} />мост между предметами</span>
                 <span>● кружки: прогноз · опыт · вывод · новая задача</span>
             </div>
             <p className="small muted">Нажми на тему, чтобы открыть её. Чтобы добавить личную связь, протяни линию от правой точки одной темы к другой (или сделай это на странице темы). Автоматической «карты причин ошибок» здесь нет: каждая связь объясняется конкретной попыткой.</p>

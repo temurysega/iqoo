@@ -693,3 +693,64 @@ details.advanced ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 
 .btn.cross { border-color: #E2C47E; }
 .kn-node.math { border-color: var(--violet); }
 .kn-node.math .kn-dots span.on { background: var(--violet); border-color: var(--violet); }
+
+/* ---------- третья планета: машинное обучение ---------- */
+
+:root {
+    --teal: #2F9C8F;
+    --teal-ink: #1D6B62;
+    --teal-soft: #E1F4F0;
+    --copper: #B8743F;
+}
+
+.planet-chip.data[aria-pressed="true"] { background: var(--teal-soft); color: var(--teal-ink); border-color: var(--teal); }
+.overlay.planet-data .station-btn.next { border-color: var(--teal); }
+.overlay.planet-data .station-btn.done .num { background: #6FE3CF; border-color: #6FE3CF; color: var(--ink); }
+.story-intro.data { background: radial-gradient(ellipse at center, rgba(7, 20, 22, .15), rgba(7, 20, 22, .72)); }
+.avatar.robot { background: #E8DCC8; border: 2px solid var(--copper); }
+.avatar.robot::after { background: #6FE3CF; border-radius: 3px; width: 18px; height: 8px; top: 12px; right: 9px; box-shadow: 0 0 6px #6FE3CF; }
+.beacon.teal { background: radial-gradient(circle, #FFE3A0 0 28%, rgba(111, 227, 207, .5) 29% 60%, transparent 61%); }
+.result-icon.teal { background: var(--teal-soft); color: var(--teal-ink); }
+
+.subject-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+    .subject-tabs { grid-template-columns: 1fr; }
+    .subject-tab { min-height: 48px; padding: 8px 12px; }
+}
+.subject-tab.ml[aria-selected="true"] { border-color: var(--teal); background: var(--teal-soft); }
+.chip.subject-chip.ml { background: var(--teal-soft); border-color: #B5E2DA; color: var(--teal-ink); }
+.topic-tile.ml { border-left: 4px solid var(--teal); }
+.card.quick.ml { border-top: 4px solid var(--teal); }
+.exp-card.ml { border-left: 4px solid var(--teal); }
+.kn-node.ml { border-color: var(--teal); }
+.kn-node.ml .kn-dots span.on { background: var(--teal); border-color: var(--teal); }
+
+/* лаборатория Обучающей башни */
+.label3d.teal { background: rgba(225, 244, 240, .95); color: var(--teal-ink); }
+.label3d.small { font-size: 11px; padding: 2px 7px; }
+.steppers.single { grid-template-columns: 1fr; }
+.eta-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.eta-option {
+    min-height: 52px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface);
+    font-weight: 800; font-size: 1rem; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; place-items: center; gap: 0;
+}
+.eta-option[aria-checked="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-ink); box-shadow: 0 0 0 2px rgba(47, 156, 143, .25); }
+.eta-option:disabled { opacity: .55; cursor: default; }
+.eta-caption { font-size: .85rem; font-weight: 700; color: var(--ink-2); }
+.loss-curve { max-width: 440px; width: 100%; }
+.loss-curve svg { width: 100%; height: auto; max-height: 160px; display: block; }
+.ml-controls { display: grid; gap: 10px; align-content: start; }
+@media (min-width: 900px) {
+    .lab-panel .ml-controls { grid-row: span 4; }
+}
+/* Телефон: шаги обучения в один ряд, кривая обучения ниже — больше места для 3D-сцены. */
+@media (max-width: 560px) {
+    .eta-options { gap: 6px; }
+    .eta-option { min-height: 46px; font-size: .9rem; }
+    .eta-option .tiny { display: none; }
+    .eta-option .eta-name { display: none; }
+    .loss-curve svg { max-height: 92px; }
+    .loss-curve .legend { display: none; }
+    .overlay.ml-lab .lab-info .chips { display: none; }
+    .overlay.ml-lab .lab-info .goal { font-size: .86rem; }
+}

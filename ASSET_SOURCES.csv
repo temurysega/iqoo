@@ -10,3 +10,7 @@ lab-scene,own,Команда «Живой конспект»,own,2026-10-29,—,
 sfx,own,Команда «Живой конспект»,own,2026-10-28,—,src/game/sound.ts,синтез WebAudio,—
 android-icon,own,Команда «Живой конспект»,own,2026-10-28,—,tools/make_icons.py,генерация PIL,—
 android-splash,own,Команда «Живой конспект»,own,2026-10-28,—,tools/make_icons.py,генерация PIL,—
+model-robot,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/dataModels.ts#createRobot,процедурная 3D-модель робота Бита с анимацией,—
+model-tower,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/dataModels.ts#createTower,башня со слоями «нейронов» и сигналами,—
+model-data-decor,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/dataModels.ts,нейронные деревья/кубы данных/медные камни/поле точек/чаша,—
+ml-lab-scene,own,Команда «Живой конспект»,own,2026-10-29,—,src/three/MLLabWorld.ts,доска данных/квадраты ошибок/чаша ошибки MSE(k; b),—

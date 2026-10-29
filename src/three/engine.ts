@@ -1,7 +1,7 @@
 import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, WebGLRenderer } from 'three';
 import { LabelLayer } from './labels';
 
-export type WorldKey = 'Map' | 'MapLight' | 'Lab' | 'MathLab';
+export type WorldKey = 'Map' | 'MapLight' | 'MapData' | 'Lab' | 'MathLab' | 'MLLab';
 
 export interface World
 {

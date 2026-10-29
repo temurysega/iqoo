@@ -38,7 +38,7 @@ export interface AppState
     diaryOpen: boolean;
     settingsOpen: boolean;
     toast: string | null;
-    celebrate: 'lighthouse' | 'observatory' | null;
+    celebrate: 'lighthouse' | 'observatory' | 'tower' | null;
     settings: Settings;
     progress: Progress;
 }

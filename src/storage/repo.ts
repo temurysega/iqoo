@@ -1,4 +1,5 @@
 import type { MathTaskId } from '../learning/mathTasks';
+import type { MlTaskId } from '../learning/mlTasks';
 import type { TaskId } from '../learning/tasks';
 import { TOPICS, TopicId } from '../learning/topics';
 import {
@@ -6,6 +7,7 @@ import {
     Experiment,
     LearningEvent,
     MathAttempt,
+    MlAttempt,
     Note,
     Progress,
     Settings,
@@ -65,7 +67,7 @@ export function defaultProgress (): Progress
 {
     return {
         id: 'progress',
-        storyFlags: { delivered: [], lighthouseLit: false, rescueDocked: false, observatoryLit: false, bridgeDone: false },
+        storyFlags: { delivered: [], lighthouseLit: false, rescueDocked: false, observatoryLit: false, bridgeDone: false, towerLit: false, forecastDone: false },
         topicEvidenceIds: {},
         personalLinks: []
     };
@@ -170,6 +172,31 @@ export async function listMathAttempts (): Promise<MathAttempt[]>
 export async function mathAttemptsForTask (taskId: MathTaskId): Promise<MathAttempt[]>
 {
     const all = await (await db()).getAllFromIndex('mathAttempts', 'byTask', taskId);
+    return all.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+// ---------- попытки в Обучающей башне ----------
+
+export async function putMlAttempt (a: MlAttempt): Promise<void>
+{
+    await (await db()).put('mlAttempts', a);
+    notifyChanged('mlAttempts');
+}
+
+export async function getMlAttempt (id: string): Promise<MlAttempt | undefined>
+{
+    return (await db()).get('mlAttempts', id);
+}
+
+export async function listMlAttempts (): Promise<MlAttempt[]>
+{
+    const all = await (await db()).getAll('mlAttempts');
+    return all.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export async function mlAttemptsForTask (taskId: MlTaskId): Promise<MlAttempt[]>
+{
+    const all = await (await db()).getAllFromIndex('mlAttempts', 'byTask', taskId);
     return all.sort((a, b) => b.startedAt - a.startedAt);
 }
 

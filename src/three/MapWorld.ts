@@ -31,6 +31,7 @@ import type { PlanetId } from '../learning/subjects';
 import { emit, on } from '../shared/events';
 import type { StoryFlags } from '../shared/model';
 import type { World } from './engine';
+import { createBowl, createCopperRock, createDataCubes, createDataField, createNeuralTree, createRobot, createTower } from './dataModels';
 import { atmosphere, bakeStatic, glowTexture, mat, mesh, noise3, P, reducedMotion, rng } from './kit';
 import type { LabelLayer } from './labels';
 import {
@@ -140,6 +141,28 @@ export const LIGHT_PLANET: PlanetDef = {
     transferDone: f => f.bridgeDone
 };
 
+export const DATA_PLANET: PlanetDef = {
+    id: 'data',
+    spots: [
+        { id: 'ml-fit', theta: 0, heroTheta: -5, shape: 'cube', label: 'Поле точек' },
+        { id: 'ml-descent', theta: 25, heroTheta: 19, shape: 'ring', label: 'Чаша ошибки' },
+        { id: 'ml-overfit', theta: 50, heroTheta: 37, shape: 'gem', label: 'Обучающая башня' }
+    ],
+    story: ['ml-fit', 'ml-descent', 'ml-overfit'],
+    transfer: 'ml-forecast',
+    transferLabel: 'Сигнал с Ледяной планеты',
+    ground: { high: '#F4E6CF', patch: '#D6A46A', base: '#E9CDA4', path: '#E6D7BF' },
+    pathColor: '#4FA79B',
+    background: '#071416',
+    atmosphere: '#8EE6D6',
+    hemi: ['#FFE9C9', '#2B2219'],
+    rim: '#FFC98A',
+    particles: '#7FF0DC',
+    neighbour: { color: '#CFE2E6', emissive: '#3E5D66', ring: '#9FD8E8', glow: '#9FD8E8' },
+    lit: f => f.towerLit,
+    transferDone: f => f.forecastDone
+};
+
 function dirAt (theta: number, lat = 0, out = new Vector3()): Vector3
 {
     const t = theta * DEG;
@@ -212,7 +235,7 @@ export class MapWorld implements World
     /** Неподвижный декор, который склеивается в несколько мешей. */
     private still = new Group();
     private particles: Points;
-    private flags: StoryFlags = { delivered: [], lighthouseLit: false, rescueDocked: false, observatoryLit: false, bridgeDone: false };
+    private flags: StoryFlags = { delivered: [], lighthouseLit: false, rescueDocked: false, observatoryLit: false, bridgeDone: false, towerLit: false, forecastDone: false };
     private unsubs: (() => void)[] = [];
     private ray = new Raycaster();
     private camMode: CamMode = 'follow';
@@ -228,11 +251,10 @@ export class MapWorld implements World
     constructor (private labels: LabelLayer, _renderer: WebGLRenderer, private def: PlanetDef)
     {
         const s = this.scene;
-        const ice = def.id === 'ice';
-        this.npc = ice ? createLamplighter() : createStargazer();
-        this.landmark = ice ? createLighthouse() : createObservatory();
+        this.npc = def.id === 'ice' ? createLamplighter() : def.id === 'light' ? createStargazer() : createRobot();
+        this.landmark = def.id === 'ice' ? createLighthouse() : def.id === 'light' ? createObservatory() : createTower();
         s.background = new Color(def.background);
-        s.add(createStarfield(140, ice ? 7 : 19));
+        s.add(createStarfield(140, def.id === 'ice' ? 7 : def.id === 'light' ? 19 : 31));
 
         s.add(new HemisphereLight(def.hemi[0], def.hemi[1], 1.1));
         s.add(new AmbientLight('#8FA8C0', 0.35));
@@ -362,7 +384,7 @@ export class MapWorld implements World
             }
             this.still.add(dock);
         }
-        else
+        else if (this.def.id === 'light')
         {
             const arch = createArch();
             standOn(arch, dirAt(0, -6.5), eastAt(0));
@@ -370,6 +392,17 @@ export class MapWorld implements World
             const rails = createRails();
             standOn(rails, dirAt(25, -7.5), new Vector3(0, 1, 0));
             this.still.add(rails);
+        }
+        else
+        {
+            // Поле точек с прямой модели и чаша ошибки с шариком.
+            const field = createDataField();
+            standOn(field, dirAt(0, -6.8), eastAt(0));
+            this.still.add(field);
+            const bowl = createBowl();
+            bowl.scale.setScalar(0.72);
+            standOn(bowl, dirAt(25, -7.8), new Vector3(0, 1, 0));
+            this.still.add(bowl);
         }
         // Достопримечательность и персонаж.
         standOn(this.landmark.root, dirAt(53, 9), new Vector3(0, -1, 0));
@@ -388,10 +421,17 @@ export class MapWorld implements World
 
     private buildDecor (): void
     {
-        const ice = this.def.id === 'ice';
-        const rand = rng(ice ? 42 : 77);
-        const tree = () => (ice ? createIceTree(0.7 + rand() * 0.7, rand() > 0.5 ? 1 : 0) : createSpire(0.8 + rand() * 0.8, rand() > 0.5 ? 1 : 0));
-        const rock = () => (ice ? createRock(0.6 + rand() * 1.2) : createVioletRock(0.6 + rand() * 1.2));
+        const id = this.def.id;
+        const rand = rng(id === 'ice' ? 42 : id === 'light' ? 77 : 91);
+        const tree = (): Object3D =>
+        {
+            const s = rand() > 0.5 ? 1 : 0;
+            if (id === 'ice') return createIceTree(0.7 + rand() * 0.7, s);
+            if (id === 'light') return createSpire(0.8 + rand() * 0.8, s);
+            return createNeuralTree(0.8 + rand() * 0.7, s);
+        };
+        const rock = (): Object3D => (id === 'ice' ? createRock(0.6 + rand() * 1.2) : id === 'light' ? createVioletRock(0.6 + rand() * 1.2) : createCopperRock(0.6 + rand() * 1.2));
+        const shards = (s: number): Object3D => (id === 'data' ? createDataCubes(s * 0.8) : createShards(s));
         const keepOut = this.def.spots.map(sp => dirAt(sp.theta, 0)).concat([dirAt(53, 9), dirAt(25, -7.5), dirAt(0, -6.5)]);
         const ok = (d: Vector3, band: number) =>
         {
@@ -419,7 +459,7 @@ export class MapWorld implements World
         };
         put(46, 9, tree);
         put(30, 7, rock);
-        put(18, 8, () => createShards(0.8 + rand() * 0.8));
+        put(18, 8, () => shards(0.8 + rand() * 0.8));
         // Плотнее в той части планеты, которую видит камера.
         const near = (count: number, latMin: number, latMax: number, maker: () => Object3D) =>
         {
@@ -437,12 +477,12 @@ export class MapWorld implements World
             }
         };
         near(16, -34, -10, tree);
-        near(10, -30, -9, () => createShards(0.7 + rand() * 0.9));
+        near(10, -30, -9, () => shards(0.7 + rand() * 0.9));
         near(12, -28, -9, rock);
         near(12, 10, 32, tree);
     }
 
-    /** Снег на Ледяной планете, золотые искры на Планете Света. */
+    /** Снег на Ледяной планете, золотые искры на Планете Света, бирюзовые биты на Планете Данных. */
     private buildParticles (): Points
     {
         const count = 320;
@@ -647,7 +687,7 @@ export class MapWorld implements World
     {
         const pos = this.particles.geometry.attributes.position as Float32BufferAttribute;
         const center = this.camLook;
-        const speed = this.def.id === 'ice' ? -0.35 : 0.12;
+        const speed = this.def.id === 'ice' ? -0.35 : this.def.id === 'light' ? 0.12 : 0.22;
         const drift = this.tmp.copy(this.camUp).multiplyScalar(speed * dt);
         for (let i = 0; i < pos.count; i++)
         {

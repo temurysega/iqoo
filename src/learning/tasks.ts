@@ -9,7 +9,7 @@ export interface Hint
     level: 1 | 2 | 3;
     text: string;
     /** Что дополнительно показывает сцена на этом уровне (физика: стрелки, графики…; математика: Δx и Δy). */
-    reveal?: 'arrows' | 'reverse' | 'graphs' | 'midpoint' | 'deltas';
+    reveal?: 'arrows' | 'reverse' | 'graphs' | 'midpoint' | 'deltas' | 'best';
 }
 
 export interface PredictionOption

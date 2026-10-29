@@ -1,9 +1,9 @@
 import { DBSchema, IDBPDatabase, openDB } from 'idb';
-import type { Attempt, Experiment, LearningEvent, MathAttempt, Note, Progress, Settings } from '../shared/model';
+import type { Attempt, Experiment, LearningEvent, MathAttempt, MlAttempt, Note, Progress, Settings } from '../shared/model';
 
 export const DB_NAME = 'zhivoy-konspekt';
 /** Версия схемы данных: попадает в экспорт и проверяется при импорте. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface BackupRecord
 {
@@ -19,13 +19,14 @@ interface LivingNotesDB extends DBSchema
     notes: { key: string; value: Note };
     attempts: { key: string; value: Attempt; indexes: { byTask: string; byStarted: number } };
     mathAttempts: { key: string; value: MathAttempt; indexes: { byTask: string; byStarted: number } };
+    mlAttempts: { key: string; value: MlAttempt; indexes: { byTask: string; byStarted: number } };
     experiments: { key: string; value: Experiment; indexes: { byAttempt: string; byTopic: string; byCreated: number } };
     events: { key: string; value: LearningEvent; indexes: { byType: string; byAt: number } };
     kv: { key: string; value: KvValue };
 }
 
-export type DataStore = 'notes' | 'attempts' | 'mathAttempts' | 'experiments' | 'events' | 'kv';
-export const DATA_STORES: DataStore[] = ['notes', 'attempts', 'mathAttempts', 'experiments', 'events', 'kv'];
+export type DataStore = 'notes' | 'attempts' | 'mathAttempts' | 'mlAttempts' | 'experiments' | 'events' | 'kv';
+export const DATA_STORES: DataStore[] = ['notes', 'attempts', 'mathAttempts', 'mlAttempts', 'experiments', 'events', 'kv'];
 
 let dbPromise: Promise<IDBPDatabase<LivingNotesDB>> | null = null;
 
@@ -58,6 +59,13 @@ export function db (): Promise<IDBPDatabase<LivingNotesDB>>
                     const math = database.createObjectStore('mathAttempts', { keyPath: 'id' });
                     math.createIndex('byTask', 'taskId');
                     math.createIndex('byStarted', 'startedAt');
+                }
+                // Версия 3: попытки в Обучающей башне (машинное обучение).
+                if (oldVersion < 3)
+                {
+                    const ml = database.createObjectStore('mlAttempts', { keyPath: 'id' });
+                    ml.createIndex('byTask', 'taskId');
+                    ml.createIndex('byStarted', 'startedAt');
                 }
             },
             blocked ()

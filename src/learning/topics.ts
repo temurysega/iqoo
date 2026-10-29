@@ -5,7 +5,8 @@ import type { SubjectId } from './subjects';
 
 export type PhysicsTopicId = 'velocity' | 'acceleration' | 'force' | 'mass' | 'inertia' | 'idealization';
 export type MathTopicId = 'coords' | 'linear' | 'slope' | 'intercept' | 'parallel' | 'rate';
-export type TopicId = PhysicsTopicId | MathTopicId;
+export type MlTopicId = 'dataset' | 'model' | 'loss' | 'gradient' | 'lrate' | 'overfit';
+export type TopicId = PhysicsTopicId | MathTopicId | MlTopicId;
 
 export interface Source
 {
@@ -53,7 +54,10 @@ export const SOURCES: Record<string, Source> = {
     school7: { id: 'school7', title: 'Школьный курс физики, 7 класс: тема «Взаимодействие тел» — инерция, масса, сила.' },
     school9: { id: 'school9', title: 'Школьный курс физики, 9 класс: тема «Законы взаимодействия и движения тел».' },
     alg7: { id: 'alg7', title: 'Школьный курс алгебры, 7 класс: темы «Координатная плоскость» и «Линейная функция и её график».' },
-    alg8: { id: 'alg8', title: 'Школьный курс алгебры, 8–9 класс: функции, их графики и свойства.' }
+    alg8: { id: 'alg8', title: 'Школьный курс алгебры, 8–9 класс: функции, их графики и свойства.' },
+    inf11: { id: 'inf11', title: 'Курс информатики, 10–11 класс (углублённый уровень): моделирование, анализ данных, введение в машинное обучение.' },
+    lsq: { id: 'lsq', title: 'Метод наименьших квадратов: А. М. Лежандр (1805), К. Ф. Гаусс (1809).' },
+    cauchy: { id: 'cauchy', title: 'Градиентный спуск: О. Коши, «Общий метод решения систем уравнений» (1847).' }
 };
 
 export const TOPICS: Record<TopicId, Topic> = {
@@ -282,17 +286,134 @@ export const TOPICS: Record<TopicId, Topic> = {
         sourceIds: ['alg8', 'school9'],
         relatedTopicIds: ['slope', 'velocity'],
         labTaskId: 'beam-speed'
+    },
+    dataset: {
+        id: 'dataset',
+        subject: 'ml',
+        title: 'Данные и шум',
+        contentVersion: 1,
+        theory: [
+            'Модель машинного обучения учится на данных — наборе примеров. В наших опытах пример — точка (x; y): x — то, что известно (признак), y — то, что нужно предсказать (ответ).',
+            'Настоящие измерения содержат шум — случайные отклонения. Поэтому точки не лежат точно на одной линии, и это нормально.'
+        ],
+        advanced: [
+            'Обучающая выборка — данные, по которым подбирают параметры; проверочная (тестовая) — новые данные, на которых оценивают качество. Их нельзя смешивать.',
+            'Модель данных с шумом: yᵢ = f(xᵢ) + εᵢ, где εᵢ — случайная ошибка со средним 0. Задача — восстановить закономерность f, а не повторить каждое εᵢ.'
+        ],
+        formula: '(xᵢ; yᵢ)',
+        opens: 'Точки данных в лаборатории Обучающей башни.',
+        sourceIds: ['inf11'],
+        relatedTopicIds: ['model', 'overfit'],
+        labTaskId: 'ml-fit'
+    },
+    model: {
+        id: 'model',
+        subject: 'ml',
+        title: 'Модель и параметры',
+        contentVersion: 1,
+        theory: [
+            'Модель — это формула с настраиваемыми числами, параметрами. Самая простая — прямая ŷ = kx + b с параметрами k и b; ŷ («игрек с крышкой») — предсказание модели.',
+            'Обучить модель — значит подобрать параметры так, чтобы предсказания ŷ были близки к настоящим y на данных. Потом модель применяют к новым x — это прогноз.'
+        ],
+        advanced: [
+            'Линейная регрессия: ŷ = kx + b; для нескольких признаков ŷ = w₁x₁ + … + wₘxₘ + b, веса w — параметры модели.',
+            'Прогноз за пределами данных (экстраполяция) надёжен, только если закономерность там сохраняется. Для платформы без силы это так: по инерции скорость постоянна.'
+        ],
+        formula: 'ŷ = kx + b',
+        opens: 'Прогноз положения платформы по зашумлённым замерам.',
+        sourceIds: ['inf11', 'lsq'],
+        relatedTopicIds: ['dataset', 'loss', 'linear'],
+        labTaskId: 'ml-forecast'
+    },
+    loss: {
+        id: 'loss',
+        subject: 'ml',
+        title: 'Ошибка модели MSE',
+        contentVersion: 1,
+        theory: [
+            'Чтобы сравнивать модели, ошибку выражают числом. Для каждой точки берут разницу ŷ − y, возводят в квадрат и усредняют — это среднеквадратичная ошибка, MSE.',
+            'Квадрат делает все ошибки положительными и сильнее наказывает большие промахи. Чем меньше MSE, тем лучше модель описывает данные; на шумных данных прямая не даёт нулевой ошибки.'
+        ],
+        advanced: [
+            'MSE(k, b) = (1/n)·Σ(kxᵢ + b − yᵢ)². Это квадратичная функция от k и b; её график — «чаша» с единственным минимумом, если не все xᵢ одинаковы.',
+            'Минимум находят из условий ∂MSE/∂k = 0 и ∂MSE/∂b = 0 — это метод наименьших квадратов: k = Σ(xᵢ − x̄)(yᵢ − ȳ) / Σ(xᵢ − x̄)², b = ȳ − k·x̄.'
+        ],
+        formula: 'MSE = (1/n)·Σ(ŷ − y)²',
+        opens: 'Квадраты ошибок у каждой точки и счётчик MSE.',
+        sourceIds: ['lsq', 'inf11'],
+        relatedTopicIds: ['model', 'gradient'],
+        labTaskId: 'ml-fit'
+    },
+    gradient: {
+        id: 'gradient',
+        subject: 'ml',
+        title: 'Градиентный спуск',
+        contentVersion: 1,
+        theory: [
+            'Градиентный спуск подбирает параметры сам: на каждом шаге он немного меняет k и b в ту сторону, где ошибка убывает быстрее всего.',
+            'Представь «чашу» ошибки: модель — шарик на её склоне. Шаг за шагом шарик скатывается вниз, к минимуму MSE.'
+        ],
+        advanced: [
+            'Градиент ∇MSE = (∂MSE/∂k; ∂MSE/∂b) указывает направление быстрейшего роста ошибки, поэтому шаг делают против него: k ← k − η·∂MSE/∂k, b ← b − η·∂MSE/∂b.',
+            'Для MSE: ∂MSE/∂k = (2/n)·Σ(ŷᵢ − yᵢ)·xᵢ, ∂MSE/∂b = (2/n)·Σ(ŷᵢ − yᵢ). Тот же принцип, с поправками, используют при обучении нейросетей.'
+        ],
+        formula: 'k ← k − η·∂MSE/∂k',
+        opens: 'Шарик на «чаше» ошибки и кривая обучения.',
+        sourceIds: ['cauchy', 'inf11'],
+        relatedTopicIds: ['loss', 'lrate', 'slope'],
+        labTaskId: 'ml-descent'
+    },
+    lrate: {
+        id: 'lrate',
+        subject: 'ml',
+        title: 'Шаг обучения η',
+        contentVersion: 1,
+        theory: [
+            'Шаг обучения η (греческая буква «эта») задаёт, насколько сильно меняются параметры за один шаг спуска.',
+            'Слишком маленький шаг — обучение идёт очень медленно. Слишком большой — модель «перепрыгивает» минимум, и ошибка начинает расти.'
+        ],
+        advanced: [
+            'Для квадратичной ошибки спуск сходится при 0 < η < 2/λₘₐₓ, где λₘₐₓ — наибольшее собственное значение матрицы вторых производных ошибки. Оно зависит от данных, поэтому удачный шаг для одних данных может не подойти для других.',
+            'На практике признаки приводят к одному масштабу (нормируют), а шаг подбирают по кривой обучения; есть и методы с подстраиваемым шагом.'
+        ],
+        formula: '0 < η < 2/λₘₐₓ',
+        opens: 'Выбор шага: медленно, в самый раз или «взрыв» ошибки.',
+        sourceIds: ['cauchy', 'inf11'],
+        relatedTopicIds: ['gradient'],
+        labTaskId: 'ml-descent'
+    },
+    overfit: {
+        id: 'overfit',
+        subject: 'ml',
+        title: 'Переобучение',
+        contentVersion: 1,
+        theory: [
+            'Слишком гибкая модель может пройти точно через все обучающие точки — но тогда она запоминает и шум, и плохо предсказывает новые данные. Это переобучение.',
+            'Поэтому качество проверяют на точках, которых модель не видела. Хорошая модель — та, у которой мала ошибка на проверке, а не только на обучении.'
+        ],
+        advanced: [
+            'Многочлен степени n − 1 проходит через любые n точек с разными x: ошибка на обучении равна нулю, а на новых точках может быть огромной.',
+            'Слишком простая модель (недообучение) ошибается и на обучении, и на проверке. Сложность выбирают по ошибке на проверочной выборке или кросс-валидацией; помогает и регуляризация.'
+        ],
+        formula: 'MSE обуч. ≪ MSE пров.',
+        opens: 'Многочлены разной степени и ошибка на новых точках.',
+        sourceIds: ['inf11'],
+        relatedTopicIds: ['dataset', 'model'],
+        labTaskId: 'ml-overfit'
     }
 };
 
 export const PHYSICS_TOPICS: TopicId[] = ['inertia', 'velocity', 'acceleration', 'force', 'mass', 'idealization'];
 export const MATH_TOPICS: TopicId[] = ['coords', 'linear', 'slope', 'intercept', 'parallel', 'rate'];
-/** Все темы: физика, затем математика. */
-export const TOPIC_ORDER: TopicId[] = [...PHYSICS_TOPICS, ...MATH_TOPICS];
+export const ML_TOPICS: TopicId[] = ['dataset', 'model', 'loss', 'gradient', 'lrate', 'overfit'];
+/** Все темы: физика, математика, машинное обучение. */
+export const TOPIC_ORDER: TopicId[] = [...PHYSICS_TOPICS, ...MATH_TOPICS, ...ML_TOPICS];
+
+const BY_SUBJECT: Record<SubjectId, TopicId[]> = { physics: PHYSICS_TOPICS, math: MATH_TOPICS, ml: ML_TOPICS };
 
 export function topicsOf (subject: SubjectId): TopicId[]
 {
-    return subject === 'physics' ? PHYSICS_TOPICS : MATH_TOPICS;
+    return BY_SUBJECT[subject];
 }
 
 export const RELATIONS: Relation[] = [
@@ -309,9 +430,18 @@ export const RELATIONS: Relation[] = [
     { id: 'r-par-slope', source: 'parallel', target: 'slope', kind: 'recall', note: 'Одинаковый k' },
     { id: 'r-par-int', source: 'parallel', target: 'intercept', kind: 'related', note: 'Разные b' },
     { id: 'r-rate-slope', source: 'rate', target: 'slope', kind: 'related', note: 'Скорость изменения = k' },
+    { id: 'r-model-data', source: 'model', target: 'dataset', kind: 'recall', note: 'Модель учится на данных' },
+    { id: 'r-loss-model', source: 'loss', target: 'model', kind: 'related', note: 'Ошибка оценивает модель' },
+    { id: 'r-grad-loss', source: 'gradient', target: 'loss', kind: 'related', note: 'Спуск уменьшает ошибку' },
+    { id: 'r-lr-grad', source: 'lrate', target: 'gradient', kind: 'related', note: 'Размер шага спуска' },
+    { id: 'r-over-model', source: 'overfit', target: 'model', kind: 'related', note: 'Слишком гибкая модель' },
+    { id: 'r-over-data', source: 'overfit', target: 'dataset', kind: 'recall', note: 'Проверка на новых данных' },
     // Мосты между предметами.
     { id: 'x-rate-vel', source: 'rate', target: 'velocity', kind: 'related', note: 'Скорость — наклон графика x(t)' },
-    { id: 'x-in-lin', source: 'inertia', target: 'linear', kind: 'related', note: 'При v = const график x(t) — прямая' }
+    { id: 'x-in-lin', source: 'inertia', target: 'linear', kind: 'related', note: 'При v = const график x(t) — прямая' },
+    { id: 'x-model-lin', source: 'model', target: 'linear', kind: 'related', note: 'Линейная регрессия — это y = kx + b' },
+    { id: 'x-grad-slope', source: 'gradient', target: 'slope', kind: 'recall', note: 'Градиент — наклон склона ошибки' },
+    { id: 'x-model-vel', source: 'model', target: 'velocity', kind: 'related', note: 'k в прогнозе платформы — скорость' }
 ];
 
 export function isTopicId (v: unknown): v is TopicId

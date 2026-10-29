@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Attempt, Experiment, LearningEvent } from '../shared/model';
+import type { Attempt, Experiment, LearningEvent, MlAttempt } from '../shared/model';
 import { checkImport, EXPORT_FORMAT } from '../storage/transfer';
 import { SCHEMA_VERSION } from '../storage/db';
 import { deriveStatuses, recentMistakes, statusChips } from './status';
@@ -63,6 +63,22 @@ describe('фильтр последних ошибок', () =>
         const items = recentMistakes([base({ result: { outcome: 'out_of_bounds', tick: 1, t: 1, x: 12, v: 5 } })]);
         expect(items[0].title).toBe('Платформа вышла за участок');
     });
+
+    it('Обучающая башня: взлёт ошибки и переобучение называются по сути', () =>
+    {
+        const ml = (patch: Partial<MlAttempt>): MlAttempt => ({
+            id: 'm1', taskId: 'ml-descent', modelVersion: 'ml-regression@1', prediction: null, params: { eta: 0.2, steps: 30 },
+            k: 1, b: 1, coeffs: null, loss: 1e6, testLoss: null, curve: null, forecast: null, diverged: true, success: false,
+            shot: 1, hintIds: [], startedAt: 1, endedAt: 2, ...patch
+        });
+        const items = recentMistakes([], 20, [], [
+            ml({}),
+            ml({ id: 'm2', taskId: 'ml-overfit', params: { degree: 7 }, k: null, b: null, loss: 0, testLoss: 10.3, diverged: false, endedAt: 3 }),
+            ml({ id: 'm3', taskId: 'ml-fit', params: { k: 1.5, b: 0 }, loss: 1.225, diverged: false, success: true, endedAt: 4 })
+        ]);
+        expect(items.map(i => i.title)).toEqual(['Модель переобучилась', 'Ошибка взлетела при обучении']);
+        expect(items[0].detail).toContain('степень 7');
+    });
 });
 
 describe('импорт проверяет файл до изменения базы', () =>
@@ -105,6 +121,15 @@ describe('импорт проверяет файл до изменения ба�
         const r = checkImport(JSON.stringify({ ...valid, schemaVersion: 1 }));
         expect(r.ok).toBe(true);
         if (r.ok) expect(r.data.mathAttempts).toBeUndefined();
+    });
+
+    it('файл схемы 2 (без попыток Обучающей башни) принимается; повреждённая попытка башни — нет', () =>
+    {
+        const r = checkImport(JSON.stringify({ ...valid, schemaVersion: 2, mathAttempts: [] }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.data.mlAttempts).toBeUndefined();
+        const bad = checkImport(JSON.stringify({ ...valid, mlAttempts: [{ id: 'x', taskId: 'ml-fit', params: {}, loss: 'много', success: true }] }));
+        expect(bad.ok).toBe(false);
     });
 
     it('слишком большой файл отклоняется по размеру', () =>

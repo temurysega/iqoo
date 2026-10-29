@@ -1,7 +1,9 @@
 import { fmt } from '../math/beam';
-import type { Attempt, Experiment, LearningEvent, MathAttempt } from '../shared/model';
+import { fmtLoss } from '../ml/regression';
+import type { Attempt, Experiment, LearningEvent, MathAttempt, MlAttempt } from '../shared/model';
 import type { AnyTaskId } from './catalog';
 import { MATH_TASKS } from './mathTasks';
+import { ML_TASKS } from './mlTasks';
 import { TASKS } from './tasks';
 import { TOPIC_ORDER, TopicId } from './topics';
 
@@ -96,9 +98,51 @@ function maxX (a: Attempt): number
     return a.samples.reduce((m, s) => Math.max(m, s.x), a.conditions.x0);
 }
 
-export function recentMistakes (attempts: Attempt[], limit = 20, mathAttempts: MathAttempt[] = []): MistakeItem[]
+const ML_FAIL: Record<string, string> = {
+    too_high: 'Ошибка модели выше цели',
+    slow: 'Модель не успела доучиться',
+    diverged: 'Ошибка взлетела при обучении',
+    underfit: 'Модель слишком простая',
+    overfit: 'Модель переобучилась'
+};
+
+function mlFailKind (a: MlAttempt): string
+{
+    const task = ML_TASKS[a.taskId];
+    if (a.diverged) return 'diverged';
+    if (task.kind === 'fit') return 'too_high';
+    if (task.kind === 'overfit') return a.loss > task.maxLoss ? 'underfit' : 'overfit';
+    return 'slow';
+}
+
+export function recentMistakes (attempts: Attempt[], limit = 20, mathAttempts: MathAttempt[] = [], mlAttempts: MlAttempt[] = []): MistakeItem[]
 {
     const items: MistakeItem[] = [];
+    // Обучающая башня: прогноз не совпал или модель не прошла проверку.
+    const mlPredicted = new Set<string>();
+    for (const a of mlAttempts)
+    {
+        const task = ML_TASKS[a.taskId];
+        if (!task) continue;
+        const pred = a.prediction;
+        const predKey = `${a.taskId}-${pred?.at ?? 0}`;
+        if (pred?.optionId && pred.optionId !== 'unsure' && pred.optionId !== task.prediction.matchingId && !mlPredicted.has(predKey))
+        {
+            mlPredicted.add(predKey);
+            const opt = task.prediction.options.find(o => o.id === pred.optionId);
+            items.push({ id: `${a.id}-pred`, attemptId: a.id, taskId: a.taskId, at: a.endedAt, title: 'Прогноз не совпал с наблюдением', detail: `${task.title}: «${opt?.text ?? pred.text}»` });
+        }
+        if (!a.success)
+        {
+            const kind = mlFailKind(a);
+            const what = a.params.degree !== undefined
+                ? `степень ${a.params.degree}, ошибка на новых точках ${fmtLoss(a.testLoss ?? 0)}`
+                : a.params.eta !== undefined
+                    ? `η = ${fmt(a.params.eta)}, ошибка ${fmtLoss(a.loss)}`
+                    : `k = ${fmt(a.params.k ?? 0)}, b = ${fmt(a.params.b ?? 0)}, MSE = ${fmtLoss(a.loss)}`;
+            items.push({ id: `${a.id}-fail`, attemptId: a.id, taskId: a.taskId, at: a.endedAt, title: ML_FAIL[kind], detail: `${task.title}: ${what}` });
+        }
+    }
     // Обсерватория: прогноз не совпал или луч прошёл мимо звёзд.
     const predicted = new Set<string>();
     for (const a of mathAttempts)

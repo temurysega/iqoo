@@ -1,9 +1,10 @@
 import { lab } from '../lab/controller';
 import { mathLab } from '../lab/mathController';
-import { AnyTaskId, isMathTaskId } from '../learning/catalog';
+import { mlLab } from '../lab/mlController';
+import { AnyTaskId, isMathTaskId, isMlTaskId } from '../learning/catalog';
 import { openLab, setState } from './store';
 
-/** Открыть лабораторию нужного предмета: физика — сани, математика — луч обсерватории. */
+/** Открыть лабораторию нужного предмета: физика — сани, математика — луч обсерватории, ML — Обучающая башня. */
 export function launchTask (taskId: AnyTaskId, opts: { sourceExperimentId?: string | null } = {}): void
 {
     if (isMathTaskId(taskId))
@@ -11,6 +12,13 @@ export function launchTask (taskId: AnyTaskId, opts: { sourceExperimentId?: stri
         setState({ planet: 'light' });
         openLab(taskId);
         mathLab.open(taskId);
+        return;
+    }
+    if (isMlTaskId(taskId))
+    {
+        setState({ planet: 'data' });
+        openLab(taskId);
+        mlLab.open(taskId);
         return;
     }
     setState({ planet: 'ice' });
